@@ -1,0 +1,13 @@
+{% macro card(m, note="") %}
+{% set name, year = m.title | split_title %}
+<a class="card" href="/recommendations/{{ m.movie_id }}">
+  <div class="poster tone{{ m.movie_id % 8 }}">
+    <span class="score">★ {{ "%.1f" | format(m.average_rating) }}</span>
+    <strong>{{ name }}</strong>
+    <em>{{ year }}</em>
+  </div>
+  <h3>{{ name }}</h3>
+  <p>{{ (m.genres | genre_names)[:2] | join(" · ") }}</p>
+  {% if note %}<p class="note">{{ note }}</p>{% endif %}
+</a>
+{% endmacro %}

@@ -4,15 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}MovieMatch{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=2">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="/">MovieMatch</a>
-    <a class="docs-link" href="/docs">API Docs</a>
+  <header class="nav">
+    <a class="brand" href="/"><span class="logo">▶</span>MovieMatch</a>
+    <form class="search" method="get" action="/">
+      <input name="q" value="{{ query or '' }}" placeholder="Tìm phim (tên tiếng Anh)" maxlength="100" required>
+      <button type="submit">Tìm</button>
+    </form>
+    <nav>
+      <details class="menu">
+        <summary>Thể loại ▾</summary>
+        <div>
+          {% for key, label in GENRES.items() %}<a href="/?genre={{ key }}">{{ label }}</a>{% endfor %}
+        </div>
+      </details>
+      <a href="/#popular">Phổ biến</a>
+      <a href="/#top">Điểm cao</a>
+      <a href="/random">Ngẫu nhiên</a>
+      <a href="/docs">API</a>
+    </nav>
   </header>
-  <main class="container">
-    {% block content %}{% endblock %}
-  </main>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>Đồ án gợi ý phim · Dữ liệu: MovieLens Latest Small (GroupLens)</footer>
 </body>
 </html>

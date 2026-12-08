@@ -1,32 +1,61 @@
 {% extends "base.html" %}
-{% block title %}Tìm phim - MovieMatch{% endblock %}
+{% from "_card.html" import card %}
+{% block title %}MovieMatch - Gợi ý phim{% endblock %}
 {% block content %}
-<section class="hero">
-  <p class="eyebrow">MOVIELENS RECOMMENDER</p>
-  <h1>Tìm một bộ phim bạn thích</h1>
-  <p>Chọn một phim để xem các phim có mẫu đánh giá tương tự.</p>
-  <form class="search" method="get" action="/">
-    <input name="q" value="{{ query }}" placeholder="Ví dụ: Toy Story" maxlength="100" required>
-    <button type="submit">Tìm phim</button>
-  </form>
-</section>
-
-{% if query %}
-<section>
-  <h2>Kết quả cho &ldquo;{{ query }}&rdquo;</h2>
+{% if heading %}
+<section class="results">
+  <h2>{{ heading }}</h2>
   {% if movies %}
-  <div class="grid">
-    {% for movie in movies %}
-    <a class="card" href="/recommendations/{{ movie.movie_id }}">
-      <h3>{{ movie.title }}</h3>
-      <p>{{ movie.genres | replace('|', ' / ') }}</p>
-      <small>{{ "%.2f" | format(movie.average_rating) }}/5 · {{ movie.rating_count }} lượt đánh giá</small>
-    </a>
-    {% endfor %}
-  </div>
+  <div class="grid">{% for m in movies %}{{ card(m) }}{% endfor %}</div>
   {% else %}
-  <p>Không tìm thấy phim phù hợp.</p>
+  <p class="empty">Không tìm thấy phim phù hợp.</p>
   {% endif %}
 </section>
+{% else %}
+  {% if featured %}
+  <section class="hero-wrap">
+    {% for m in featured %}
+    {% set name, year = m.title | split_title %}
+    <div class="hero tone{{ m.movie_id % 8 }}" {% if not loop.first %}hidden{% endif %}>
+      <div class="hero-text">
+        <h1>{{ name }}</h1>
+        <div class="chips">
+          <span class="gold">★ {{ "%.2f" | format(m.average_rating) }}</span>
+          {% if year %}<span>{{ year }}</span>{% endif %}
+          <span>{{ m.rating_count }} lượt đánh giá</span>
+        </div>
+        <div class="chips soft">{% for g in m.genres | genre_names %}<span>{{ g }}</span>{% endfor %}</div>
+        <a class="cta" href="/recommendations/{{ m.movie_id }}">✦ Xem phim tương tự</a>
+      </div>
+    </div>
+    {% endfor %}
+    <div class="thumbs">
+      {% for m in featured %}
+      <button type="button" class="tone{{ m.movie_id % 8 }}{% if loop.first %} on{% endif %}"
+              aria-label="{{ m.title }}">{{ loop.index }}</button>
+      {% endfor %}
+    </div>
+  </section>
+  {% for anchor, label, items in rows if items %}
+  <section class="row" id="{{ anchor }}">
+    <h2>{{ label }}</h2>
+    <div class="strip">{% for m in items %}{{ card(m) }}{% endfor %}</div>
+  </section>
+  {% endfor %}
+  <script>
+    const slides = document.querySelectorAll('.hero');
+    const dots = document.querySelectorAll('.thumbs button');
+    let current = 0;
+    function show(i) {
+      current = i;
+      slides.forEach((s, n) => s.hidden = n !== i);
+      dots.forEach((d, n) => d.classList.toggle('on', n === i));
+    }
+    dots.forEach((d, n) => d.addEventListener('click', () => show(n)));
+    if (slides.length > 1) setInterval(() => show((current + 1) % slides.length), 6000);
+  </script>
+  {% else %}
+  <p class="empty">Chưa có dữ liệu phim trong database.</p>
+  {% endif %}
 {% endif %}
 {% endblock %}

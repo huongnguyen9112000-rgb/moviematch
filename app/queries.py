@@ -23,3 +23,33 @@ GET_SIMILAR_MOVIES = text("""
     ORDER BY s.rank
     LIMIT :limit
 """)
+
+POPULAR_MOVIES = text("""
+    SELECT movie_id, title, genres, average_rating, rating_count
+    FROM movies
+    ORDER BY rating_count DESC, movie_id
+    LIMIT :limit
+""")
+
+TOP_RATED_MOVIES = text("""
+    SELECT movie_id, title, genres, average_rating, rating_count
+    FROM movies
+    WHERE rating_count >= 50
+    ORDER BY average_rating DESC, rating_count DESC
+    LIMIT :limit
+""")
+
+GENRE_MOVIES = text("""
+    SELECT movie_id, title, genres, average_rating, rating_count
+    FROM movies
+    WHERE genres LIKE :pattern
+    ORDER BY rating_count DESC, movie_id
+    LIMIT :limit
+""")
+
+RANDOM_MOVIE = text("""
+    SELECT movie_id FROM movies
+    WHERE rating_count >= 20
+    ORDER BY RANDOM()
+    LIMIT 1
+""")
