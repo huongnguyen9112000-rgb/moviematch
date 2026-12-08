@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Gợi ý cho {{ movie.title }}{% endblock %}
+{% block content %}
+<a class="back" href="/">&larr; Tìm phim khác</a>
+<section class="selected">
+  <p class="eyebrow">PHIM ĐÃ CHỌN</p>
+  <h1>{{ movie.title }}</h1>
+  <p>{{ movie.genres | replace('|', ' / ') }}</p>
+  <p>{{ "%.2f" | format(movie.average_rating) }}/5 · {{ movie.rating_count }} lượt đánh giá</p>
+</section>
+
+<h2>Phim tương tự</h2>
+{% if recommendations %}
+<div class="grid">
+  {% for item in recommendations %}
+  <article class="card">
+    <span class="rank">#{{ item.rank }}</span>
+    <h3>{{ item.title }}</h3>
+    <p>{{ item.genres | replace('|', ' / ') }}</p>
+    <small>
+      Tương đồng {{ "%.3f" | format(item.similarity) }} ·
+      {{ item.common_raters }} người đánh giá chung ·
+      {{ "%.2f" | format(item.average_rating) }}/5 ({{ item.rating_count }} lượt)
+    </small>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p>Phim này chưa có đủ dữ liệu để tạo gợi ý đáng tin cậy.</p>
+{% endif %}
+{% endblock %}
