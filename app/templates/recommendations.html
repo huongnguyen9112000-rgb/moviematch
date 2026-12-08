@@ -4,7 +4,8 @@
 {% block title %}Gợi ý cho {{ name }}{% endblock %}
 {% block content %}
 <section class="hero-wrap">
-  <div class="hero tone{{ movie.movie_id % 8 }}">
+  {% set bg = movie.movie_id | backdrop %}
+  <div class="hero tone{{ movie.movie_id % 8 }}"{% if bg %} style="--img:url('{{ bg }}')"{% endif %}>
     <div class="hero-text">
       <p class="kicker">Phim đã chọn</p>
       <h1>{{ name }}</h1>

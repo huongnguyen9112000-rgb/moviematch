@@ -1,5 +1,7 @@
 """Hàm trình bày dữ liệu MovieLens trên giao diện."""
+import json
 import re
+from pathlib import Path
 
 GENRES = {
     "Action": "Hành động", "Adventure": "Phiêu lưu", "Animation": "Hoạt hình",
@@ -24,3 +26,26 @@ def split_title(raw: str) -> tuple[str, str]:
 
 def genre_names(raw: str) -> list[str]:
     return [GENRES[g] for g in raw.split("|") if g in GENRES]
+
+
+_POSTERS_FILE = Path(__file__).resolve().parent / "static" / "posters.json"
+try:
+    _POSTERS = json.loads(_POSTERS_FILE.read_text(encoding="utf-8"))
+except (OSError, ValueError):
+    _POSTERS = {}
+_IMAGE_BASE = "https://image.tmdb.org/t/p/"
+
+
+def poster_url(movie_id: int, size: str = "w342") -> str:
+    """Link poster TMDB, hoac '' neu phim khong co anh."""
+    path = _POSTERS.get(str(movie_id), {}).get("poster")
+    return f"{_IMAGE_BASE}{size}{path}" if path else ""
+
+
+def backdrop_url(movie_id: int, size: str = "w1280") -> str:
+    """Link anh nen TMDB (neu khong co thi dung poster), hoac ''."""
+    info = _POSTERS.get(str(movie_id), {})
+    path = info.get("backdrop")
+    if path:
+        return f"{_IMAGE_BASE}{size}{path}"
+    return poster_url(movie_id, "w780")

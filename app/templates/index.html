@@ -16,7 +16,8 @@
   <section class="hero-wrap">
     {% for m in featured %}
     {% set name, year = m.title | split_title %}
-    <div class="hero tone{{ m.movie_id % 8 }}" {% if not loop.first %}hidden{% endif %}>
+    {% set bg = m.movie_id | backdrop %}
+    <div class="hero tone{{ m.movie_id % 8 }}"{% if bg %} style="--img:url('{{ bg }}')"{% endif %} {% if not loop.first %}hidden{% endif %}>
       <div class="hero-text">
         <h1>{{ name }}</h1>
         <div class="chips">
@@ -31,8 +32,9 @@
     {% endfor %}
     <div class="thumbs">
       {% for m in featured %}
-      <button type="button" class="tone{{ m.movie_id % 8 }}{% if loop.first %} on{% endif %}"
-              aria-label="{{ m.title }}">{{ loop.index }}</button>
+      {% set th = m.movie_id | poster("w154") %}
+      <button type="button" class="tone{{ m.movie_id % 8 }}{% if loop.first %} on{% endif %}"{% if th %} style="--img:url('{{ th }}')"{% endif %}
+              aria-label="{{ m.title }}">{% if not th %}{{ loop.index }}{% endif %}</button>
       {% endfor %}
     </div>
   </section>

@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.display import GENRES, genre_names, split_title
+from app.display import GENRES, backdrop_url, genre_names, poster_url, split_title
 from app.queries import (
     GENRE_MOVIES,
     GET_MOVIE,
@@ -30,6 +30,8 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.filters["split_title"] = split_title
 templates.env.filters["genre_names"] = genre_names
+templates.env.filters["poster"] = poster_url
+templates.env.filters["backdrop"] = backdrop_url
 templates.env.globals["GENRES"] = GENRES
 
 
