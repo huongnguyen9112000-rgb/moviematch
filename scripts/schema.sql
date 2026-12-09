@@ -30,10 +30,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_similarity_movie_rank
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     username TEXT NOT NULL,
-    password_hash TEXT NOT NULL,
+    password_hash TEXT,
+    display_name TEXT,
+    provider TEXT,
+    provider_id TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (LOWER(username));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_oauth ON users (provider, provider_id) WHERE provider IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS user_favorites (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

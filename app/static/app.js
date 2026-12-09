@@ -244,6 +244,12 @@
     box.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
+  // dong menu tha xuong khi bam ra ngoai
+  document.addEventListener("click", (event) => {
+    document.querySelectorAll("details.menu[open], details.user-menu[open], details.genre-pick[open]")
+      .forEach((d) => { if (!d.contains(event.target)) d.removeAttribute("open"); });
+  });
+
   // ---------- khoi dong ----------
   const search = document.querySelector('input[data-suggest="nav"]');
   if (search) attachSuggest(search, null);

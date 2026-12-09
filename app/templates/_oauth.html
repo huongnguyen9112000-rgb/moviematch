@@ -1,0 +1,8 @@
+{% if providers %}
+<div class="or"><span>hoặc</span></div>
+<div class="social">
+  {% for key, label in providers %}
+  <a class="social-btn {{ key }}" href="/auth/{{ key }}?next={{ next | urlencode }}"><b>{{ label[:1] | lower if key == 'facebook' else label[:1] }}</b>Tiếp tục với {{ label }}</a>
+  {% endfor %}
+</div>
+{% endif %}

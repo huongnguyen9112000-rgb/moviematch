@@ -10,6 +10,10 @@ import os
 import re
 import secrets
 import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import defaultdict, deque
 from urllib.parse import parse_qs
 
@@ -32,6 +36,8 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored: str) -> bool:
+    if not stored:  # tai khoan Google/Facebook khong co mat khau
+        return False
     try:
         scheme, salt_b64, digest_b64 = stored.split("$")
         if scheme != "scrypt":
@@ -113,3 +119,91 @@ def record_failure(key: str) -> None:
 
 def clear_failures(key: str) -> None:
     _FAILS.pop(key, None)
+
+
+# ---------- dang nhap bang Google / Facebook ----------
+PROVIDERS = {
+    "google": {
+        "label": "Google",
+        "id_env": "GOOGLE_CLIENT_ID",
+        "secret_env": "GOOGLE_CLIENT_SECRET",
+        "authorize": "https://accounts.google.com/o/oauth2/v2/auth",
+        "scope": "openid profile",
+        "token": "https://oauth2.googleapis.com/token",
+        "userinfo": "https://openidconnect.googleapis.com/v1/userinfo",
+    },
+    "facebook": {
+        "label": "Facebook",
+        "id_env": "FACEBOOK_APP_ID",
+        "secret_env": "FACEBOOK_APP_SECRET",
+        "authorize": "https://www.facebook.com/dialog/oauth",
+        "scope": "public_profile",
+        "token": "https://graph.facebook.com/oauth/access_token",
+        "userinfo": "https://graph.facebook.com/me?fields=id,name",
+    },
+}
+
+
+class OAuthError(Exception):
+    pass
+
+
+def enabled_providers() -> list[tuple[str, str]]:
+    """[(khoa, ten)] cua cac dich vu da cau hinh du ID va secret."""
+    return [
+        (key, cfg["label"])
+        for key, cfg in PROVIDERS.items()
+        if os.getenv(cfg["id_env"]) and os.getenv(cfg["secret_env"])
+    ]
+
+
+def authorize_url(provider: str, redirect_uri: str, state: str) -> str:
+    cfg = PROVIDERS[provider]
+    query = urllib.parse.urlencode({
+        "client_id": os.environ[cfg["id_env"]],
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": cfg["scope"],
+        "state": state,
+    })
+    return f'{cfg["authorize"]}?{query}'
+
+
+def _request(url: str, data: dict | None = None, token: str | None = None) -> dict:
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    body = urllib.parse.urlencode(data).encode() if data is not None else None
+    try:
+        request = urllib.request.Request(url, data=body, headers=headers)
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return json.load(response)
+    except (urllib.error.URLError, ValueError, OSError) as error:
+        raise OAuthError(str(error)) from error
+
+
+def fetch_profile(provider: str, code: str, redirect_uri: str) -> tuple[str, str]:
+    """Doi code lay (ma nguoi dung cua nha cung cap, ten hien thi). Chay blocking."""
+    cfg = PROVIDERS[provider]
+    token = _request(cfg["token"], {
+        "code": code,
+        "client_id": os.environ[cfg["id_env"]],
+        "client_secret": os.environ[cfg["secret_env"]],
+        "redirect_uri": redirect_uri,
+        "grant_type": "authorization_code",
+    }).get("access_token")
+    if not token:
+        raise OAuthError("Khong nhan duoc access token")
+    info = _request(cfg["userinfo"], token=token)
+    provider_id = str(info.get("sub") or info.get("id") or "")
+    if not provider_id:
+        raise OAuthError("Khong lay duoc thong tin tai khoan")
+    return provider_id, str(info.get("name") or "").strip()[:40]
+
+
+def username_base(name: str, provider: str) -> str:
+    """'Nguyễn Văn A' -> 'NguyenVanA' (chi giu chu khong dau, so, _ va .)."""
+    ascii_name = unicodedata.normalize("NFKD", name.replace("đ", "d").replace("Đ", "D"))
+    ascii_name = "".join(c for c in ascii_name if not unicodedata.combining(c))
+    base = re.sub(r"[^A-Za-z0-9_.]", "", ascii_name)[:24]
+    return base if len(base) >= 3 else provider + str(secrets.randbelow(10**6))

@@ -149,10 +149,6 @@ footer { padding:32px; color:var(--muted); font-size:.8rem; text-align:center; }
 /* ---- Tai khoan ---- */
 .join { padding:6px 14px; border-radius:999px; background:var(--accent); color:#141627; font-weight:700; }
 nav > a.join:hover { color:#141627; opacity:.85; }
-.logout { display:flex; align-items:center; gap:10px; margin:0; }
-.whoami { color:var(--muted); font-size:.85rem; }
-.logout button { background:none; border:1px solid #ffffff44; border-radius:999px; color:var(--text); padding:5px 12px; font:inherit; font-size:.82rem; cursor:pointer; }
-.logout button:hover { background:#ffffff1f; }
 .auth { max-width:420px; margin:48px auto; padding:0 20px; }
 .auth h1 { margin:0 0 8px; font-size:1.7rem; }
 .auth form { display:flex; flex-direction:column; gap:16px; margin:18px 0; }
@@ -163,3 +159,36 @@ nav > a.join:hover { color:#141627; opacity:.85; }
 .auth .cta.small { align-self:flex-start; padding:12px 26px; }
 .auth a { color:var(--accent); text-decoration:underline; }
 .error { margin:12px 0 0; padding:10px 14px; border-radius:10px; background:#ff6b8122; color:#ffb3bf; font-size:.88rem; }
+
+/* Khu vuc tai khoan o goc phai */
+.nav { row-gap:8px; }
+.nav nav { flex:1 1 100%; gap:8px 22px; }
+.account { display:flex; align-items:center; gap:10px; margin-left:auto; }
+.login-link { padding:7px 14px; border:1px solid #ffffff44; border-radius:999px; font-size:.88rem; font-weight:500; }
+.login-link:hover { background:#ffffff1f; }
+.join { font-size:.88rem; }
+.user-menu { position:relative; }
+.user-menu summary { display:flex; align-items:center; gap:8px; list-style:none; cursor:pointer; padding:4px 12px 4px 4px;
+  border-radius:999px; background:#ffffff14; font-size:.88rem; font-weight:500; }
+.user-menu summary::-webkit-details-marker { display:none; }
+.user-menu summary:hover { background:#ffffff22; }
+.avatar { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--accent); color:#141627; font-weight:700; font-size:.8rem; }
+.user-menu > div { position:absolute; right:0; top:42px; z-index:30; min-width:200px; display:flex; flex-direction:column;
+  padding:8px; background:var(--panel); border-radius:12px; box-shadow:0 16px 40px #000a; }
+.user-menu > div a, .user-menu > div button { display:block; width:100%; text-align:left; padding:9px 10px; border:0; border-radius:8px;
+  background:none; color:var(--text); font:inherit; font-size:.88rem; cursor:pointer; }
+.user-menu > div a:hover, .user-menu > div button:hover { background:#ffffff14; }
+.user-menu form { margin:4px 0 0; padding-top:4px; border-top:1px solid #ffffff1a; }
+
+.or { display:flex; align-items:center; gap:12px; margin:6px 0 16px; color:var(--muted); font-size:.8rem; }
+.or::before, .or::after { content:""; flex:1; height:1px; background:#ffffff22; }
+.social { display:flex; flex-direction:column; gap:10px; }
+.auth .social-btn { display:flex; align-items:center; justify-content:center; gap:10px; padding:12px 16px; border-radius:10px;
+  font-weight:600; font-size:.92rem; text-decoration:none; }
+.social-btn b { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; font-size:.85rem; }
+.auth .social-btn.google { background:#fff; color:#202124; }
+.social-btn.google b { background:#4285f4; color:#fff; }
+.auth .social-btn.facebook { background:#1877f2; color:#fff; }
+.social-btn.facebook b { background:#fff; color:#1877f2; font-size:1rem; }
+.social-btn:hover { opacity:.92; }
+.auth .hint { margin-top:20px; }

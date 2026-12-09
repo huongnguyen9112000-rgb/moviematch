@@ -14,6 +14,7 @@
     </label>
     <button type="submit" class="cta small">Đăng nhập</button>
   </form>
+  {% include "_oauth.html" %}
   <p class="hint">Chưa có tài khoản? <a href="/register{% if next != '/' %}?next={{ next | urlencode }}{% endif %}">Đăng ký</a></p>
 </section>
 {% endblock %}

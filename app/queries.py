@@ -126,10 +126,19 @@ ACCOUNT_DDL = [
     """CREATE TABLE IF NOT EXISTS users (
         id SERIAL PRIMARY KEY,
         username TEXT NOT NULL,
-        password_hash TEXT NOT NULL,
+        password_hash TEXT,
+        display_name TEXT,
+        provider TEXT,
+        provider_id TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )""",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS provider TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS provider_id TEXT",
+    "ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (LOWER(username))",
+    """CREATE UNIQUE INDEX IF NOT EXISTS idx_users_oauth
+        ON users (provider, provider_id) WHERE provider IS NOT NULL""",
     """CREATE TABLE IF NOT EXISTS user_favorites (
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         movie_id INTEGER NOT NULL,
@@ -156,4 +165,15 @@ ADD_FAVORITE = text("""
 """)
 REMOVE_FAVORITE = text("""
     DELETE FROM user_favorites WHERE user_id = :user_id AND movie_id = :movie_id
+""")
+
+FIND_OAUTH_USER = text("""
+    SELECT id, username, display_name FROM users
+    WHERE provider = :provider AND provider_id = :provider_id
+""")
+CREATE_OAUTH_USER = text("""
+    INSERT INTO users (username, display_name, provider, provider_id)
+    VALUES (:username, :display_name, :provider, :provider_id)
+    ON CONFLICT DO NOTHING
+    RETURNING id
 """)

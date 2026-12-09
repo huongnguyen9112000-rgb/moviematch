@@ -1,3 +1,8 @@
+import base64
+import hmac
+import json
+import os
+import secrets
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -23,7 +28,9 @@ from app.display import (
 from app.queries import (
     ACCOUNT_DDL,
     ADD_FAVORITE,
+    CREATE_OAUTH_USER,
     CREATE_USER,
+    FIND_OAUTH_USER,
     FIND_USER,
     LIST_FAVORITES,
     REMOVE_FAVORITE,
@@ -91,6 +98,7 @@ def auth_page(request: Request, name: str, **context):
     context.setdefault("error", "")
     context.setdefault("username", "")
     context.setdefault("next", auth.safe_next(request.query_params.get("next", "")))
+    context["providers"] = auth.enabled_providers()
     return templates.TemplateResponse(request=request, name=name, context=context)
 
 
@@ -386,6 +394,93 @@ async def login_submit(request: Request, db: Session = Depends(get_db)):
         auth.record_failure(key)
         error = "Tên đăng nhập hoặc mật khẩu không đúng."
     return auth_page(request, "login.html", error=error, username=username, next=target)
+
+
+OAUTH_COOKIE = "mm_oauth"
+
+
+def public_base(request: Request) -> str:
+    configured = os.getenv("PUBLIC_URL", "").rstrip("/")
+    if configured:
+        return configured
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    return f"{proto}://{request.headers.get('host', request.url.netloc)}"
+
+
+@app.get("/auth/{provider}", include_in_schema=False)
+def oauth_start(provider: str, request: Request, next: str = ""):
+    if provider not in dict(auth.enabled_providers()):
+        raise HTTPException(status_code=404, detail="Chưa bật đăng nhập bằng dịch vụ này.")
+    state = secrets.token_urlsafe(24)
+    redirect_uri = f"{public_base(request)}/auth/{provider}/callback"
+    response = RedirectResponse(auth.authorize_url(provider, redirect_uri, state), status_code=303)
+    payload = base64.urlsafe_b64encode(
+        json.dumps({"s": state, "n": auth.safe_next(next)}).encode()
+    ).decode()
+    response.set_cookie(
+        OAUTH_COOKIE, payload, max_age=600, httponly=True, samesite="lax",
+        secure=request.headers.get("x-forwarded-proto", request.url.scheme) == "https",
+    )
+    return response
+
+
+@app.get("/auth/{provider}/callback", include_in_schema=False)
+async def oauth_callback(
+    provider: str,
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+    db: Session = Depends(get_db),
+):
+    if provider not in dict(auth.enabled_providers()):
+        raise HTTPException(status_code=404, detail="Chưa bật đăng nhập bằng dịch vụ này.")
+    try:
+        saved = json.loads(base64.urlsafe_b64decode(request.cookies.get(OAUTH_COOKIE, "")))
+    except ValueError:
+        saved = {}
+    target = auth.safe_next(str(saved.get("n", "/")))
+
+    def fail(message: str):
+        response = auth_page(request, "login.html", error=message, next=target)
+        response.delete_cookie(OAUTH_COOKIE)
+        return response
+
+    if error or not code:
+        return fail("Bạn đã hủy đăng nhập, hoặc dịch vụ từ chối yêu cầu.")
+    if not state or not hmac.compare_digest(state, str(saved.get("s", ""))):
+        return fail("Phiên đăng nhập đã hết hạn. Hãy thử lại.")
+
+    def finish():
+        provider_id, name = auth.fetch_profile(
+            provider, code, f"{public_base(request)}/auth/{provider}/callback"
+        )
+        params = {"provider": provider, "provider_id": provider_id}
+        row = db.execute(FIND_OAUTH_USER, params).mappings().first()
+        if row:
+            return row["id"], row["display_name"] or row["username"]
+        base = auth.username_base(name, provider)
+        for attempt in range(5):
+            username = base if attempt == 0 else f"{base[:20]}{secrets.randbelow(10**4):04d}"
+            new_id = db.execute(
+                CREATE_OAUTH_USER,
+                {**params, "username": username, "display_name": name or username},
+            ).scalar()
+            db.commit()
+            if new_id is not None:
+                return new_id, name or username
+            row = db.execute(FIND_OAUTH_USER, params).mappings().first()
+            if row:  # hai yeu cau cung luc: tai khoan da duoc tao
+                return row["id"], row["display_name"] or row["username"]
+        raise auth.OAuthError("Khong tao duoc tai khoan")
+
+    try:
+        user_id, display = await run_in_threadpool(finish)
+    except auth.OAuthError:
+        return fail("Không đăng nhập được bằng " + dict(auth.enabled_providers())[provider] + ". Hãy thử lại.")
+    response = start_session(RedirectResponse(target, status_code=303), request, user_id, display)
+    response.delete_cookie(OAUTH_COOKIE)
+    return response
 
 
 @app.post("/logout", include_in_schema=False)

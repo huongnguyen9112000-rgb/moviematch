@@ -6,7 +6,7 @@
   <title>{% block title %}MovieMatch{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=5">
+  <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body data-user="{{ request.state.user.name if request.state.user else '' }}">
   <header class="nav">
@@ -15,6 +15,21 @@
       <input name="q" value="{{ query or '' }}" placeholder="Tìm phim (tên tiếng Anh)" maxlength="100" required autocomplete="off" data-suggest="nav">
       <button type="submit">Tìm</button>
     </form>
+    <div class="account">
+      {% if request.state.user %}
+      <details class="user-menu">
+        <summary><span class="avatar">{{ request.state.user.name[:1] | upper }}</span>{{ request.state.user.name }} ▾</summary>
+        <div>
+          <a href="/favorites">♥ Phim yêu thích</a>
+          <a href="/for-you">✦ Gợi ý cho tôi</a>
+          <form method="post" action="/logout"><button type="submit">Đăng xuất</button></form>
+        </div>
+      </details>
+      {% else %}
+      <a class="login-link" href="/login?next={{ request.url.path | urlencode }}">Đăng nhập</a>
+      <a class="join" href="/register">Đăng ký</a>
+      {% endif %}
+    </div>
     <nav>
       <details class="menu">
         <summary>Thể loại ▾</summary>
@@ -28,15 +43,6 @@
       <a href="/for-you">Gợi ý cho tôi</a>
       <a href="/favorites">Yêu thích <span class="badge" id="fav-count" hidden>0</span></a>
       <a href="/random">Ngẫu nhiên</a>
-      {% if request.state.user %}
-      <form class="logout" method="post" action="/logout">
-        <span class="whoami">👤 {{ request.state.user.name }}</span>
-        <button type="submit">Đăng xuất</button>
-      </form>
-      {% else %}
-      <a href="/login?next={{ request.url.path | urlencode }}">Đăng nhập</a>
-      <a class="join" href="/register">Đăng ký</a>
-      {% endif %}
       <a href="/docs">API</a>
     </nav>
   </header>
@@ -44,6 +50,6 @@
   <footer>Đồ án gợi ý phim · Dữ liệu: MovieLens Latest Small (GroupLens)
     <p class="credit">Poster và ảnh nền do <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> cung cấp. Sản phẩm này dùng TMDB API nhưng không được TMDB xác nhận hay chứng nhận.</p>
   </footer>
-  <script src="/static/app.js?v=2" defer></script>
+  <script src="/static/app.js?v=3" defer></script>
 </body>
 </html>
