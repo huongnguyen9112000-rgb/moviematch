@@ -11,9 +11,29 @@
     },
   };
   const FAV = "mm_fav", PICKS = "mm_picks";
+  // Da dang nhap: yeu thich luu tren may chu. Chua dang nhap: luu tren trinh duyet.
+  const loggedIn = Boolean(document.body.dataset.user);
   let memFav = null;
-  const getFavs = () => (memFav ??= store.get(FAV, []).filter(Number.isInteger));
-  const saveFavs = (ids) => { memFav = ids; store.set(FAV, ids); };
+  const getFavs = () => (memFav ??= loggedIn ? [] : store.get(FAV, []).filter(Number.isInteger));
+  const saveFavs = (ids) => { memFav = ids; if (!loggedIn) store.set(FAV, ids); };
+  const send = (url, method, body) => fetch(url, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => {});
+
+  async function syncFavs() {
+    if (!loggedIn) return;
+    try {
+      const local = store.get(FAV, []).filter(Number.isInteger);
+      if (local.length) {  // gop yeu thich tao luc chua dang nhap vao tai khoan
+        await send("/api/favorites/merge", "POST", { ids: local });
+        store.set(FAV, []);
+      }
+      const res = await fetch("/api/favorites");
+      if (res.ok) memFav = (await res.json()).ids;
+    } catch { /* giu danh sach rong */ }
+  }
 
   // ---------- yeu thich ----------
   function paintFavs() {
@@ -34,7 +54,9 @@
     event.preventDefault();
     const id = Number(btn.dataset.id);
     const favs = getFavs();
-    saveFavs(favs.includes(id) ? favs.filter((x) => x !== id) : [id, ...favs]);
+    const adding = !favs.includes(id);
+    saveFavs(adding ? [id, ...favs] : favs.filter((x) => x !== id));
+    if (loggedIn) send(`/api/favorites/${id}`, adding ? "PUT" : "DELETE");
     paintFavs();
     if (document.getElementById("fav-page") && !getFavs().includes(id)) renderFavPage();
   });
@@ -55,7 +77,9 @@
     } catch { grid.textContent = "Không tải được danh sách. Thử tải lại trang."; }
   }
   document.getElementById("fav-clear")?.addEventListener("click", () => {
-    if (confirm("Xóa toàn bộ danh sách yêu thích?")) { saveFavs([]); paintFavs(); renderFavPage(); }
+    if (!confirm("Xóa toàn bộ danh sách yêu thích?")) return;
+    if (loggedIn) getFavs().forEach((id) => send(`/api/favorites/${id}`, "DELETE"));
+    saveFavs([]); paintFavs(); renderFavPage();
   });
 
   // ---------- xem them ----------
@@ -224,5 +248,5 @@
   const search = document.querySelector('input[data-suggest="nav"]');
   if (search) attachSuggest(search, null);
   paintFavs();
-  renderFavPage();
+  syncFavs().then(() => { paintFavs(); renderFavPage(); });
 })();

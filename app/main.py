@@ -2,13 +2,15 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app import auth
+from app.database import engine, get_db
 from app.display import (
     GENRES,
     backdrop_url,
@@ -19,6 +21,12 @@ from app.display import (
     split_title,
 )
 from app.queries import (
+    ACCOUNT_DDL,
+    ADD_FAVORITE,
+    CREATE_USER,
+    FIND_USER,
+    LIST_FAVORITES,
+    REMOVE_FAVORITE,
     GENRE_MOVIES,
     GET_MOVIE,
     GET_MOVIES_BY_IDS,
@@ -45,6 +53,45 @@ templates.env.filters["genre_names"] = genre_names
 templates.env.filters["poster"] = poster_url
 templates.env.filters["backdrop"] = backdrop_url
 templates.env.globals["GENRES"] = GENRES
+
+
+@app.on_event("startup")
+def create_account_tables():
+    try:
+        with engine.begin() as conn:
+            for statement in ACCOUNT_DDL:
+                conn.execute(text(statement))
+    except Exception as error:  # web van chay duoc, chi thieu tinh nang tai khoan
+        print(f"Khong tao duoc bang tai khoan: {error}")
+
+
+@app.middleware("http")
+async def session_and_csrf(request: Request, call_next):
+    request.state.user = auth.read_session(request.cookies.get(auth.COOKIE))
+    if request.method in ("POST", "PUT", "DELETE"):
+        origin = request.headers.get("origin")
+        if origin and origin.split("://", 1)[-1] != request.headers.get("host", ""):
+            return JSONResponse({"detail": "Yêu cầu không hợp lệ."}, status_code=403)
+    return await call_next(request)
+
+
+def start_session(response, request: Request, user_id: int, username: str):
+    response.set_cookie(
+        auth.COOKIE,
+        auth.make_session(user_id, username),
+        max_age=auth.SESSION_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=request.headers.get("x-forwarded-proto", request.url.scheme) == "https",
+    )
+    return response
+
+
+def auth_page(request: Request, name: str, **context):
+    context.setdefault("error", "")
+    context.setdefault("username", "")
+    context.setdefault("next", auth.safe_next(request.query_params.get("next", "")))
+    return templates.TemplateResponse(request=request, name=name, context=context)
 
 
 PAGE_SIZE = 24
@@ -276,6 +323,118 @@ def similar_movies_api(
         GET_SIMILAR_MOVIES, {"movie_id": movie_id, "limit": limit}
     ).mappings().all()
     return {"movie": dict(movie), "recommendations": [dict(row) for row in rows]}
+
+
+@app.get("/register", response_class=HTMLResponse, include_in_schema=False)
+def register_form(request: Request):
+    if request.state.user:
+        return RedirectResponse("/", status_code=303)
+    return auth_page(request, "register.html")
+
+
+@app.post("/register", response_class=HTMLResponse, include_in_schema=False)
+async def register_submit(request: Request, db: Session = Depends(get_db)):
+    form = auth.parse_form(await request.body())
+    username = form.get("username", "").strip()
+    password, confirm = form.get("password", ""), form.get("confirm", "")
+    target = auth.safe_next(form.get("next", ""))
+    error = auth.validate_registration(username, password, confirm)
+    if not error:
+        def create():
+            user_id = db.execute(
+                CREATE_USER,
+                {"username": username, "password_hash": auth.hash_password(password)},
+            ).scalar()
+            db.commit()
+            return user_id
+        user_id = await run_in_threadpool(create)
+        if user_id is None:
+            error = "Tên đăng nhập này đã có người dùng."
+        else:
+            return start_session(RedirectResponse(target, status_code=303), request, user_id, username)
+    return auth_page(request, "register.html", error=error, username=username, next=target)
+
+
+@app.get("/login", response_class=HTMLResponse, include_in_schema=False)
+def login_form(request: Request):
+    if request.state.user:
+        return RedirectResponse("/", status_code=303)
+    return auth_page(request, "login.html")
+
+
+@app.post("/login", response_class=HTMLResponse, include_in_schema=False)
+async def login_submit(request: Request, db: Session = Depends(get_db)):
+    form = auth.parse_form(await request.body())
+    username, password = form.get("username", "").strip(), form.get("password", "")
+    target = auth.safe_next(form.get("next", ""))
+    client = request.headers.get("x-forwarded-for", request.client.host if request.client else "?")
+    key = f"{client.split(',')[0].strip()}|{username.lower()}"
+    if auth.too_many_attempts(key):
+        error = "Sai quá nhiều lần. Hãy thử lại sau vài phút."
+    else:
+        def check():
+            row = db.execute(FIND_USER, {"username": username}).mappings().first()
+            if row and auth.verify_password(password, row["password_hash"]):
+                return row
+            if not row:  # tranh lo viec ten co ton tai hay khong qua thoi gian phan hoi
+                auth.verify_password(password, "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+            return None
+        row = await run_in_threadpool(check)
+        if row:
+            auth.clear_failures(key)
+            return start_session(RedirectResponse(target, status_code=303), request, row["id"], row["username"])
+        auth.record_failure(key)
+        error = "Tên đăng nhập hoặc mật khẩu không đúng."
+    return auth_page(request, "login.html", error=error, username=username, next=target)
+
+
+@app.post("/logout", include_in_schema=False)
+def logout():
+    response = RedirectResponse("/", status_code=303)
+    response.delete_cookie(auth.COOKIE)
+    return response
+
+
+def require_user(request: Request) -> dict:
+    if not request.state.user:
+        raise HTTPException(status_code=401, detail="Cần đăng nhập.")
+    return request.state.user
+
+
+@app.get("/api/favorites", tags=["Favorites"])
+def list_favorites_api(request: Request, db: Session = Depends(get_db)):
+    user = require_user(request)
+    rows = db.execute(LIST_FAVORITES, {"user_id": user["id"]}).scalars().all()
+    return {"ids": list(rows)}
+
+
+@app.put("/api/favorites/{movie_id}", tags=["Favorites"])
+def add_favorite_api(movie_id: int, request: Request, db: Session = Depends(get_db)):
+    user = require_user(request)
+    db.execute(ADD_FAVORITE, {"user_id": user["id"], "movie_id": movie_id})
+    db.commit()
+    return {"ok": True}
+
+
+@app.delete("/api/favorites/{movie_id}", tags=["Favorites"])
+def remove_favorite_api(movie_id: int, request: Request, db: Session = Depends(get_db)):
+    user = require_user(request)
+    db.execute(REMOVE_FAVORITE, {"user_id": user["id"], "movie_id": movie_id})
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/favorites/merge", tags=["Favorites"])
+async def merge_favorites_api(request: Request, db: Session = Depends(get_db)):
+    user = require_user(request)
+    try:
+        ids = (await request.json()).get("ids", [])
+    except ValueError:
+        ids = []
+    for movie_id in [i for i in ids if isinstance(i, int)][:200]:
+        db.execute(ADD_FAVORITE, {"user_id": user["id"], "movie_id": movie_id})
+    db.commit()
+    return {"ok": True}
 
 
 @app.get("/health", include_in_schema=False)

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Đăng ký - MovieMatch{% endblock %}
+{% block content %}
+<section class="auth">
+  <h1>Tạo tài khoản</h1>
+  <p class="hint">Tài khoản giúp lưu danh sách phim yêu thích và dùng được trên nhiều thiết bị.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/register">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>Tên đăng nhập
+      <input name="username" value="{{ username }}" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.]+" autocomplete="username" autofocus>
+      <small>3–30 ký tự: chữ không dấu, số, _ hoặc dấu chấm</small>
+    </label>
+    <label>Mật khẩu
+      <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+      <small>Ít nhất 8 ký tự</small>
+    </label>
+    <label>Nhập lại mật khẩu
+      <input name="confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+    </label>
+    <button type="submit" class="cta small">Đăng ký</button>
+  </form>
+  <p class="hint">Đã có tài khoản? <a href="/login{% if next != '/' %}?next={{ next | urlencode }}{% endif %}">Đăng nhập</a></p>
+</section>
+{% endblock %}

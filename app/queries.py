@@ -119,3 +119,41 @@ RECOMMEND_FOR_PICKS = text("""
     ORDER BY score DESC, matches DESC, m.rating_count DESC
     LIMIT :limit
 """).bindparams(bindparam("ids", expanding=True))
+
+
+# ---- Tai khoan va yeu thich ----
+ACCOUNT_DDL = [
+    """CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        username TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (LOWER(username))",
+    """CREATE TABLE IF NOT EXISTS user_favorites (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        movie_id INTEGER NOT NULL,
+        added_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, movie_id)
+    )""",
+]
+
+CREATE_USER = text("""
+    INSERT INTO users (username, password_hash) VALUES (:username, :password_hash)
+    ON CONFLICT DO NOTHING
+    RETURNING id
+""")
+FIND_USER = text("""
+    SELECT id, username, password_hash FROM users WHERE LOWER(username) = LOWER(:username)
+""")
+LIST_FAVORITES = text("""
+    SELECT movie_id FROM user_favorites WHERE user_id = :user_id ORDER BY added_at DESC
+""")
+ADD_FAVORITE = text("""
+    INSERT INTO user_favorites (user_id, movie_id)
+    SELECT :user_id, movie_id FROM movies WHERE movie_id = :movie_id
+    ON CONFLICT DO NOTHING
+""")
+REMOVE_FAVORITE = text("""
+    DELETE FROM user_favorites WHERE user_id = :user_id AND movie_id = :movie_id
+""")
