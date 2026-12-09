@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_card.html" import card %}
+{% block title %}Gợi ý cho tôi - MovieMatch{% endblock %}
+{% block content %}
+<section class="results" id="picker" data-initial='{{ picked | tojson }}' data-from-url="{{ '1' if asked else '' }}">
+  <h2>Gợi ý theo phim bạn thích</h2>
+  <p class="hint">Chọn từ 1 đến 15 phim bạn thích, hệ thống sẽ gộp độ tương đồng của các phim đó để đề xuất phim mới.</p>
+  <div class="suggest-box">
+    <input id="pick-input" type="search" placeholder="Gõ tên phim để thêm (tiếng Anh)" maxlength="100" autocomplete="off" data-suggest="pick">
+  </div>
+  <div class="chips-picked" id="picked-list"></div>
+  <div class="actions">
+    <button type="button" class="cta small" id="pick-go" disabled>✦ Gợi ý cho tôi</button>
+    <button type="button" class="ghost" id="pick-from-fav">Thêm từ danh sách yêu thích</button>
+    <button type="button" class="ghost" id="pick-clear">Xóa lựa chọn</button>
+  </div>
+</section>
+{% if asked %}
+<section class="results">
+  <h2>Có thể bạn sẽ thích</h2>
+  {% if results %}
+  <div class="grid">{% for m, note in results %}{{ card(m, note) }}{% endfor %}</div>
+  {% else %}
+  <p class="empty">Chưa tìm được gợi ý cho lựa chọn này. Thử thêm phim khác.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

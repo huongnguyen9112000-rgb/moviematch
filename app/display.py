@@ -49,3 +49,25 @@ def backdrop_url(movie_id: int, size: str = "w1280") -> str:
     if path:
         return f"{_IMAGE_BASE}{size}{path}"
     return poster_url(movie_id, "w780")
+
+
+_DETAILS_FILE = Path(__file__).resolve().parent / "details.json"
+try:
+    _DETAILS = json.loads(_DETAILS_FILE.read_text(encoding="utf-8"))
+except (OSError, ValueError):
+    _DETAILS = {}
+
+
+def movie_details(movie_id: int) -> dict:
+    """Tom tat, dien vien, trailer (tu scripts/fetch_details.py); {} neu chua co."""
+    return _DETAILS.get(str(movie_id), {})
+
+
+def parse_ids(raw: str, limit: int = 60) -> list[int]:
+    """'1,2,x,3' -> [1, 2, 3] (bo trung, gioi han so luong)."""
+    ids: list[int] = []
+    for part in raw.split(","):
+        part = part.strip()
+        if part.isdigit() and int(part) < 10**9 and int(part) not in ids:
+            ids.append(int(part))
+    return ids[:limit]

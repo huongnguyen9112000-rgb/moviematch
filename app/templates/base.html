@@ -6,13 +6,13 @@
   <title>{% block title %}MovieMatch{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
   <header class="nav">
     <a class="brand" href="/"><span class="logo">▶</span>MovieMatch</a>
     <form class="search" method="get" action="/">
-      <input name="q" value="{{ query or '' }}" placeholder="Tìm phim (tên tiếng Anh)" maxlength="100" required>
+      <input name="q" value="{{ query or '' }}" placeholder="Tìm phim (tên tiếng Anh)" maxlength="100" required autocomplete="off" data-suggest="nav">
       <button type="submit">Tìm</button>
     </form>
     <nav>
@@ -24,6 +24,9 @@
       </details>
       <a href="/#popular">Phổ biến</a>
       <a href="/#top">Điểm cao</a>
+      <a href="/?browse=1">Lọc phim</a>
+      <a href="/for-you">Gợi ý cho tôi</a>
+      <a href="/favorites">Yêu thích <span class="badge" id="fav-count" hidden>0</span></a>
       <a href="/random">Ngẫu nhiên</a>
       <a href="/docs">API</a>
     </nav>
@@ -32,5 +35,6 @@
   <footer>Đồ án gợi ý phim · Dữ liệu: MovieLens Latest Small (GroupLens)
     <p class="credit">Poster và ảnh nền do <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> cung cấp. Sản phẩm này dùng TMDB API nhưng không được TMDB xác nhận hay chứng nhận.</p>
   </footer>
+  <script src="/static/app.js?v=1" defer></script>
 </body>
 </html>

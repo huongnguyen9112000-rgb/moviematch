@@ -5,8 +5,39 @@
 {% if heading %}
 <section class="results">
   <h2>{{ heading }}</h2>
+  <form class="filters" method="get" action="/">
+    <input type="hidden" name="browse" value="1">
+    {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+    <label>Sắp xếp
+      <select name="sort">
+        {% for key, label in sorts.items() %}<option value="{{ key }}" {% if (sort or 'popular') == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Từ năm <input type="number" name="year_from" min="1880" max="2100" value="{{ year_from }}" placeholder="1990"></label>
+    <label>Đến năm <input type="number" name="year_to" min="1880" max="2100" value="{{ year_to }}" placeholder="2018"></label>
+    <label>Điểm từ
+      <select name="min_rating">
+        <option value="">Mọi điểm</option>
+        {% for r in (3, 3.5, 4, 4.5) %}<option value="{{ r }}" {% if min_rating == r %}selected{% endif %}>{{ r }}★ trở lên</option>{% endfor %}
+      </select>
+    </label>
+    <details class="genre-pick">
+      <summary>Thể loại{% if genres %} ({{ genres | length }}){% endif %} ▾</summary>
+      <div>
+        {% for key, label in GENRES.items() %}
+        <label><input type="checkbox" name="genre" value="{{ key }}" {% if key in genres %}checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </div>
+    </details>
+    <button type="submit" class="cta small">Lọc</button>
+    <a class="ghost" href="/?browse=1">Đặt lại</a>
+  </form>
+  <p class="hint">{{ "{:,}".format(total) }} phim{% if total %} · hiển thị {{ movies | length + (page - 1) * 24 }}{% endif %}</p>
   {% if movies %}
-  <div class="grid">{% for m in movies %}{{ card(m) }}{% endfor %}</div>
+  <div class="grid" id="grid">{% for m in movies %}{{ card(m) }}{% endfor %}</div>
+  {% if next_url %}
+  <p class="more-wrap"><a class="ghost" id="more" href="{{ next_url }}" data-query="{{ more_query }}" data-page="{{ page }}" data-total="{{ total }}">Xem thêm</a></p>
+  {% endif %}
   {% else %}
   <p class="empty">Không tìm thấy phim phù hợp.</p>
   {% endif %}

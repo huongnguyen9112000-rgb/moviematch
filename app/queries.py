@@ -1,4 +1,4 @@
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 
 SEARCH_MOVIES = text("""
     SELECT movie_id, title, genres, average_rating, rating_count
@@ -53,3 +53,69 @@ RANDOM_MOVIE = text("""
     ORDER BY RANDOM()
     LIMIT 1
 """)
+
+
+YEAR_SQL = "CAST(substring(title from '[(]([0-9]{4})[)] *$') AS INTEGER)"
+
+SORTS = {
+    "popular": "rating_count DESC, movie_id",
+    "rating": "average_rating DESC, rating_count DESC, movie_id",
+    "newest": f"{YEAR_SQL} DESC NULLS LAST, rating_count DESC, movie_id",
+    "oldest": f"{YEAR_SQL} ASC NULLS LAST, rating_count DESC, movie_id",
+    "title": "LOWER(title), movie_id",
+}
+
+
+def browse_queries(q, genres, year_from, year_to, min_rating, sort):
+    """Tao cau lenh loc phim (chi ghep chuoi co dinh, moi gia tri di qua tham so)."""
+    where, params = ["1=1"], {}
+    if q:
+        where.append("LOWER(title) LIKE LOWER(:pattern)")
+        params["pattern"] = f"%{q}%"
+    for i, genre in enumerate(genres):
+        where.append(f"genres LIKE :genre{i}")
+        params[f"genre{i}"] = f"%{genre}%"
+    if year_from is not None:
+        where.append(f"{YEAR_SQL} >= :year_from")
+        params["year_from"] = year_from
+    if year_to is not None:
+        where.append(f"{YEAR_SQL} <= :year_to")
+        params["year_to"] = year_to
+    if min_rating is not None:
+        where.append("average_rating >= :min_rating")
+        params["min_rating"] = min_rating
+    if sort == "rating":
+        where.append("rating_count >= 20")
+    condition = " AND ".join(where)
+    order = SORTS.get(sort, SORTS["popular"])
+    page_query = text(f"""
+        SELECT movie_id, title, genres, average_rating, rating_count
+        FROM movies
+        WHERE {condition}
+        ORDER BY {order}
+        LIMIT :limit OFFSET :offset
+    """)
+    count_query = text(f"SELECT COUNT(*) FROM movies WHERE {condition}")
+    return page_query, count_query, params
+
+
+GET_MOVIES_BY_IDS = text("""
+    SELECT movie_id, title, genres, average_rating, rating_count
+    FROM movies
+    WHERE movie_id IN :ids
+""").bindparams(bindparam("ids", expanding=True))
+
+# Goi y theo nhieu phim: cong diem tuong dong cua cac phim da chon
+RECOMMEND_FOR_PICKS = text("""
+    SELECT m.movie_id, m.title, m.genres, m.average_rating, m.rating_count,
+           SUM(s.similarity) AS score,
+           COUNT(*) AS matches,
+           STRING_AGG(src.title, '|' ORDER BY s.similarity DESC) AS sources
+    FROM movie_similarities AS s
+    JOIN movies AS m ON m.movie_id = s.similar_movie_id
+    JOIN movies AS src ON src.movie_id = s.movie_id
+    WHERE s.movie_id IN :ids AND s.similar_movie_id NOT IN :ids
+    GROUP BY m.movie_id, m.title, m.genres, m.average_rating, m.rating_count
+    ORDER BY score DESC, matches DESC, m.rating_count DESC
+    LIMIT :limit
+""").bindparams(bindparam("ids", expanding=True))

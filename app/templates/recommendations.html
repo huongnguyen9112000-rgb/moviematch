@@ -1,24 +1,36 @@
 {% extends "base.html" %}
 {% from "_card.html" import card %}
 {% set name, year = movie.title | split_title %}
-{% block title %}Gợi ý cho {{ name }}{% endblock %}
+{% set bg = movie.movie_id | backdrop %}
+{% set img = movie.movie_id | poster("w342") %}
+{% block title %}{{ name }} - Gợi ý phim tương tự{% endblock %}
 {% block content %}
 <section class="hero-wrap">
-  {% set bg = movie.movie_id | backdrop %}
-  <div class="hero tone{{ movie.movie_id % 8 }}"{% if bg %} style="--img:url('{{ bg }}')"{% endif %}>
+  <div class="hero detail tone{{ movie.movie_id % 8 }}"{% if bg %} style="--img:url('{{ bg }}')"{% endif %}>
+    {% if img %}<img class="detail-poster" src="{{ img }}" alt="Poster {{ name }}">{% endif %}
     <div class="hero-text">
       <p class="kicker">Phim đã chọn</p>
       <h1>{{ name }}</h1>
       <div class="chips">
         <span class="gold">★ {{ "%.2f" | format(movie.average_rating) }}</span>
         {% if year %}<span>{{ year }}</span>{% endif %}
+        {% if details.r %}<span>{{ details.r // 60 }}g {{ details.r % 60 }}p</span>{% endif %}
         <span>{{ movie.rating_count }} lượt đánh giá</span>
       </div>
       <div class="chips soft">{% for g in movie.genres | genre_names %}<span>{{ g }}</span>{% endfor %}</div>
-      <a class="cta" href="/">← Về trang chủ</a>
+      {% if details.o %}<p class="overview">{{ details.o }}</p>{% endif %}
+      {% if details.d %}<p class="meta"><b>Đạo diễn:</b> {{ details.d }}</p>{% endif %}
+      {% if details.c %}<p class="meta"><b>Diễn viên:</b> {{ details.c | join(", ") }}</p>{% endif %}
+      <div class="actions">
+        {% if details.t %}<button type="button" class="cta small" id="trailer-btn" data-key="{{ details.t }}">▶ Xem trailer</button>{% endif %}
+        <button type="button" class="ghost fav-text fav" data-id="{{ movie.movie_id }}" data-label="1">♡ Yêu thích</button>
+        <button type="button" class="ghost" id="pick-add" data-pick='{{ summary | tojson }}'>＋ Thêm vào “Gợi ý cho tôi”</button>
+        <a class="ghost" href="/">← Về trang chủ</a>
+      </div>
     </div>
   </div>
 </section>
+<div class="trailer" id="trailer" hidden></div>
 <section class="results">
   <h2>Phim tương tự</h2>
   {% if recommendations %}
