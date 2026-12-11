@@ -3,7 +3,7 @@
 {% set name, year = movie.title | split_title %}
 {% set bg = movie.movie_id | backdrop %}
 {% set img = movie.movie_id | poster("w342") %}
-{% block title %}{{ name }} - Gợi ý phim tương tự{% endblock %}
+{% block title %}{{ name }} - MovieMatch{% endblock %}
 {% block content %}
 <section class="hero-wrap">
   <div class="hero detail tone{{ movie.movie_id % 8 }}"{% if bg %} style="--img:url('{{ bg }}')"{% endif %}>
@@ -11,6 +11,7 @@
     <div class="hero-text">
       <p class="kicker">Phim đã chọn</p>
       <h1>{{ name }}</h1>
+      {% if details.vt and details.vt != name %}<p class="vi-title">{{ details.vt }}</p>{% endif %}
       <div class="chips">
         <span class="gold">★ {{ "%.2f" | format(movie.average_rating) }}</span>
         {% if year %}<span>{{ year }}</span>{% endif %}
@@ -18,25 +19,56 @@
         <span>{{ movie.rating_count }} lượt đánh giá</span>
       </div>
       <div class="chips soft">{% for g in movie.genres | genre_names %}<span>{{ g }}</span>{% endfor %}</div>
-      {% if details.o %}<p class="overview">{{ details.o }}</p>{% endif %}
       {% if details.d %}<p class="meta"><b>Đạo diễn:</b> {{ details.d }}</p>{% endif %}
-      {% if details.c %}<p class="meta"><b>Diễn viên:</b> {{ details.c | join(", ") }}</p>{% endif %}
       <div class="actions">
         {% if details.t %}<button type="button" class="cta small" id="trailer-btn" data-key="{{ details.t }}">▶ Xem trailer</button>{% endif %}
-        <button type="button" class="ghost fav-text fav" data-id="{{ movie.movie_id }}" data-label="1">♡ Yêu thích</button>
+        <button type="button" class="ghost mark labelled" data-list="fav" data-id="{{ movie.movie_id }}">Yêu thích</button>
+        <button type="button" class="ghost mark labelled" data-list="later" data-id="{{ movie.movie_id }}">Xem sau</button>
+        <button type="button" class="ghost mark labelled" data-list="watched" data-id="{{ movie.movie_id }}">Đã xem</button>
         <button type="button" class="ghost" id="pick-add" data-pick='{{ summary | tojson }}'>＋ Thêm vào “Gợi ý cho tôi”</button>
-        <a class="ghost" href="/">← Về trang chủ</a>
       </div>
     </div>
   </div>
 </section>
 <div class="trailer" id="trailer" hidden></div>
+
+<section class="results story">
+  <h2>Nội dung phim</h2>
+  {% if details.tl %}<p class="tagline">“{{ details.tl }}”</p>{% endif %}
+  {% if details.o %}
+  <p class="overview">{{ details.o }}</p>
+  {% else %}
+  <p class="hint">Chưa có tóm tắt cho phim này.</p>
+  {% endif %}
+</section>
+
+{% if cast %}
+<section class="results">
+  <h2>Diễn viên</h2>
+  <div class="cast">
+    {% for person in cast %}
+    <div class="person">
+      {% if person.photo %}
+      <img src="{{ person.photo }}" alt="" loading="lazy" onerror="this.nextElementSibling.hidden=false;this.remove()">
+      <span class="initial" hidden>{{ person.name[:1] }}</span>
+      {% else %}
+      <span class="initial">{{ person.name[:1] }}</span>
+      {% endif %}
+      <b>{{ person.name }}</b>
+      {% if person.character %}<small>{{ person.character }}</small>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <section class="results">
   <h2>Phim tương tự</h2>
   {% if recommendations %}
-  <div class="grid">
+  <p class="hint">Bấm 👍 hoặc 👎 dưới mỗi phim để cho biết gợi ý có hợp không. Phản hồi được dùng để đánh giá chất lượng gợi ý.</p>
+  <div class="grid" data-vote-source="similar" data-vote-context="{{ movie.movie_id }}">
     {% for item in recommendations %}
-    {{ card(item, "#%d · tương đồng %.3f · %d người chung" | format(item.rank, item.similarity, item.common_raters)) }}
+    {{ card(item, "#%d · tương đồng %.3f · %d người chung" | format(item.rank, item.similarity, item.common_raters), True) }}
     {% endfor %}
   </div>
   {% else %}

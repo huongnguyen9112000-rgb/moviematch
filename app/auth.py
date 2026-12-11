@@ -85,6 +85,10 @@ def parse_form(body: bytes) -> dict[str, str]:
 def validate_registration(username: str, password: str, confirm: str) -> str:
     if not USERNAME_RE.match(username):
         return "Tên đăng nhập gồm 3–30 ký tự: chữ không dấu, số, dấu _ hoặc dấu chấm."
+    return validate_password(password, confirm)
+
+
+def validate_password(password: str, confirm: str) -> str:
     if len(password) < 8:
         return "Mật khẩu cần ít nhất 8 ký tự."
     if len(password) > 128:
@@ -92,6 +96,13 @@ def validate_registration(username: str, password: str, confirm: str) -> str:
     if password != confirm:
         return "Hai mật khẩu không giống nhau."
     return ""
+
+
+def clean_display_name(name: str) -> str:
+    """Bo ky tu dieu khien va khoang trang thua; '' neu khong hop le."""
+    name = "".join(c for c in name if unicodedata.category(c)[0] != "C")
+    name = " ".join(name.split())
+    return name if 1 <= len(name) <= 40 else ""
 
 
 def safe_next(target: str) -> str:
@@ -119,6 +130,22 @@ def record_failure(key: str) -> None:
 
 def clear_failures(key: str) -> None:
     _FAILS.pop(key, None)
+
+
+_HITS: dict[str, deque] = defaultdict(deque)
+
+
+def rate_limited(key: str, limit: int, window: int = 300) -> bool:
+    """True neu key da vuot qua limit lan trong window giay (tinh ca lan nay)."""
+    now, hits = time.time(), _HITS[key]
+    while hits and hits[0] < now - window:
+        hits.popleft()
+    if len(hits) >= limit:
+        return True
+    hits.append(now)
+    if len(_HITS) > 20000:  # tranh phinh bo nho
+        _HITS.clear()
+    return False
 
 
 # ---------- dang nhap bang Google / Facebook ----------

@@ -1,9 +1,10 @@
 """Lay tom tat, dien vien, dao dien, trailer tu TMDB cho cac phim MovieLens.
 
 Chay tu thu muc goc cua du an:  python scripts/fetch_details.py
-Ket qua: app/details.json  (movieId -> {"o": tom tat, "c": [dien vien], "d": dao dien,
-                                        "t": ma YouTube trailer, "r": so phut})
-Chay lai se lam tiep cac phim chua co.
+Ket qua: app/details.json  (movieId -> {"o": tom tat, "tl": cau khau hieu, "vt": ten tieng Viet,
+                                        "c": [{"n": ten, "ch": vai, "p": anh}], "d": dao dien,
+                                        "t": ma YouTube trailer, "r": so phut, "v": 2})
+Chay lai se lam tiep cac phim chua co, va cap nhat cac phim lay bang ban cu (chua co anh dien vien).
 """
 import csv
 import getpass
@@ -65,9 +66,16 @@ def fetch(tmdb_id, key):
         if v.get("site") == "YouTube"
     ]
     videos.sort(key=lambda v: (v.get("type") != "Trailer", not v.get("official")))
+    vi_title = (data.get("title") or "").strip()
     return {
+        "v": 2,
         "o": overview,
-        "c": [p["name"] for p in credits.get("cast", [])[:6]],
+        "tl": (data.get("tagline") or "").strip(),
+        "vt": vi_title if vi_title != (data.get("original_title") or "").strip() else "",
+        "c": [
+            {"n": p["name"], "ch": (p.get("character") or "")[:60], "p": p.get("profile_path") or ""}
+            for p in credits.get("cast", [])[:12] if p.get("name")
+        ],
         "d": director,
         "t": videos[0]["key"] if videos else "",
         "r": data.get("runtime") or 0,
@@ -88,7 +96,9 @@ def main():
         todo = [
             (row["movieId"], row["tmdbId"])
             for row in csv.DictReader(file)
-            if row["tmdbId"] and row["movieId"] not in result
+            if row["tmdbId"]
+            and (row["movieId"] not in result
+                 or (result[row["movieId"]] and result[row["movieId"]].get("v") != 2))
         ]
 
     failed = 0

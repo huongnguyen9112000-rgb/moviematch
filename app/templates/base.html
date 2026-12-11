@@ -6,7 +6,8 @@
   <title>{% block title %}MovieMatch{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=6">
+  <link rel="stylesheet" href="/static/style.css?v=7">
+  {% block head %}{% endblock %}
 </head>
 <body data-user="{{ request.state.user.name if request.state.user else '' }}">
   <header class="nav">
@@ -20,7 +21,10 @@
       <details class="user-menu">
         <summary><span class="avatar">{{ request.state.user.name[:1] | upper }}</span>{{ request.state.user.name }} ▾</summary>
         <div>
-          <a href="/favorites">♥ Phim yêu thích</a>
+          <a href="/profile">Trang cá nhân</a>
+          <a href="/favorites">♥ Yêu thích</a>
+          <a href="/watch-later">＋ Xem sau</a>
+          <a href="/watched">✓ Đã xem</a>
           <a href="/for-you">✦ Gợi ý cho tôi</a>
           <form method="post" action="/logout"><button type="submit">Đăng xuất</button></form>
         </div>
@@ -41,15 +45,15 @@
       <a href="/#top">Điểm cao</a>
       <a href="/?browse=1">Lọc phim</a>
       <a href="/for-you">Gợi ý cho tôi</a>
-      <a href="/favorites">Yêu thích <span class="badge" id="fav-count" hidden>0</span></a>
+      <a href="/favorites">Danh sách của tôi</a>
       <a href="/random">Ngẫu nhiên</a>
       <a href="/docs">API</a>
     </nav>
   </header>
   <main>{% block content %}{% endblock %}</main>
-  <footer>Đồ án gợi ý phim · Dữ liệu: MovieLens Latest Small (GroupLens)
+  <footer>Đồ án gợi ý phim · Dữ liệu: MovieLens Latest Small (GroupLens) · <a class="foot-link" href="/feedback">Thống kê phản hồi gợi ý</a>
     <p class="credit">Poster và ảnh nền do <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> cung cấp. Sản phẩm này dùng TMDB API nhưng không được TMDB xác nhận hay chứng nhận.</p>
   </footer>
-  <script src="/static/app.js?v=3" defer></script>
+  <script src="/static/app.js?v=4" defer></script>
 </body>
 </html>

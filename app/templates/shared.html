@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_card.html" import card %}
+{% block title %}{% if share %}{{ LIST_NAMES[share.list] }} của {{ share.owner }}{% else %}Không tìm thấy danh sách{% endif %} - MovieMatch{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="results">
+  {% if share %}
+  <p class="kicker">Danh sách được chia sẻ</p>
+  <h2 class="shared-title">{{ LIST_NAMES[share.list] }} của {{ share.owner }}</h2>
+  <p class="hint">{{ movies | length }} phim</p>
+  {% if movies %}
+  <div class="actions">
+    <a class="cta small" href="/for-you?ids={{ pick_ids }}">✦ Gợi ý phim dựa trên danh sách này</a>
+  </div>
+  <div class="grid">{% for m in movies %}{{ card(m) }}{% endfor %}</div>
+  {% else %}
+  <p class="empty">Danh sách này đang trống.</p>
+  {% endif %}
+  {% else %}
+  <h2>Không tìm thấy danh sách</h2>
+  <p class="empty">Link chia sẻ không đúng, hoặc chủ danh sách đã tắt chia sẻ.</p>
+  <a class="ghost" href="/">← Về trang chủ</a>
+  {% endif %}
+</section>
+{% endblock %}

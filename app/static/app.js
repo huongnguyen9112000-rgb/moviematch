@@ -10,76 +10,225 @@
       try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* bo qua */ }
     },
   };
-  const FAV = "mm_fav", PICKS = "mm_picks";
-  // Da dang nhap: yeu thich luu tren may chu. Chua dang nhap: luu tren trinh duyet.
-  const loggedIn = Boolean(document.body.dataset.user);
-  let memFav = null;
-  const getFavs = () => (memFav ??= loggedIn ? [] : store.get(FAV, []).filter(Number.isInteger));
-  const saveFavs = (ids) => { memFav = ids; if (!loggedIn) store.set(FAV, ids); };
   const send = (url, method, body) => fetch(url, {
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
-  }).catch(() => {});
+  });
+  const quiet = (promise) => promise.catch(() => {});
 
-  async function syncFavs() {
+  // ---------- 3 danh sach: Yeu thich, Xem sau, Da xem ----------
+  // Da dang nhap: luu tren may chu. Chua dang nhap: luu tren trinh duyet.
+  const loggedIn = Boolean(document.body.dataset.user);
+  const NAMES = ["fav", "later", "watched"];
+  const KEY = { fav: "mm_fav", later: "mm_later", watched: "mm_watched" };
+  const LABEL = {
+    fav: ["♡ Yêu thích", "♥ Đã yêu thích"],
+    later: ["＋ Xem sau", "✓ Trong Xem sau"],
+    watched: ["Đánh dấu đã xem", "✓ Đã xem"],
+  };
+  const TITLE = {
+    fav: ["Yêu thích", "Bỏ yêu thích"],
+    later: ["Thêm vào Xem sau", "Bỏ khỏi Xem sau"],
+    watched: ["Đánh dấu đã xem", "Bỏ đánh dấu đã xem"],
+  };
+  const readLocal = (name) => store.get(KEY[name], []).filter(Number.isInteger);
+  const lists = {};
+  NAMES.forEach((name) => { lists[name] = loggedIn ? [] : readLocal(name); });
+  const has = (name, id) => lists[name].includes(id);
+
+  function setList(name, ids) {
+    lists[name] = ids;
+    if (!loggedIn) store.set(KEY[name], ids);
+  }
+
+  function toggle(name, id) {
+    const adding = !has(name, id);
+    setList(name, adding ? [id, ...lists[name]] : lists[name].filter((x) => x !== id));
+    if (adding && name === "watched" && has("later", id)) {  // xem roi thi bo khoi "Xem sau"
+      setList("later", lists.later.filter((x) => x !== id));
+    }
+    if (loggedIn) quiet(send(`/api/lists/${name}/${id}`, adding ? "PUT" : "DELETE"));
+    return adding;
+  }
+
+  async function syncLists() {
     if (!loggedIn) return;
     try {
-      const local = store.get(FAV, []).filter(Number.isInteger);
-      if (local.length) {  // gop yeu thich tao luc chua dang nhap vao tai khoan
-        await send("/api/favorites/merge", "POST", { ids: local });
-        store.set(FAV, []);
+      const local = {};
+      NAMES.forEach((name) => { const ids = readLocal(name); if (ids.length) local[name] = ids; });
+      if (Object.keys(local).length) {  // gop danh sach tao luc chua dang nhap vao tai khoan
+        const res = await send("/api/lists/merge", "POST", local);
+        if (res.ok) NAMES.forEach((name) => store.set(KEY[name], []));
       }
-      const res = await fetch("/api/favorites");
-      if (res.ok) memFav = (await res.json()).ids;
+      const res = await fetch("/api/lists");
+      if (res.ok) {
+        const data = await res.json();
+        NAMES.forEach((name) => { lists[name] = (data[name] || []).filter(Number.isInteger); });
+      }
     } catch { /* giu danh sach rong */ }
   }
 
-  // ---------- yeu thich ----------
-  function paintFavs() {
-    const favs = getFavs();
-    document.querySelectorAll(".fav").forEach((btn) => {
-      const on = favs.includes(Number(btn.dataset.id));
+  function paint() {
+    document.querySelectorAll(".mark[data-list]").forEach((btn) => {
+      const name = btn.dataset.list;
+      if (!lists[name]) return;
+      const on = has(name, Number(btn.dataset.id));
       btn.classList.toggle("on", on);
       btn.setAttribute("aria-pressed", on);
-      btn.textContent = (on ? "♥" : "♡") + (btn.dataset.label ? (on ? " Đã yêu thích" : " Yêu thích") : "");
+      btn.title = TITLE[name][on ? 1 : 0];
+      if (btn.classList.contains("labelled")) btn.textContent = LABEL[name][on ? 1 : 0];
     });
-    const badge = document.getElementById("fav-count");
-    if (badge) { badge.textContent = favs.length; badge.hidden = favs.length === 0; }
+    document.querySelectorAll(".card[data-id]").forEach((card) => {
+      card.classList.toggle("seen", has("watched", Number(card.dataset.id)));
+    });
+    document.querySelectorAll("[data-count]").forEach((badge) => {
+      const count = (lists[badge.dataset.count] || []).length;
+      badge.textContent = count;
+      badge.hidden = count === 0;
+    });
   }
 
   document.addEventListener("click", (event) => {
-    const btn = event.target.closest(".fav");
+    const btn = event.target.closest(".mark[data-list]");
     if (!btn) return;
     event.preventDefault();
+    const name = btn.dataset.list;
     const id = Number(btn.dataset.id);
-    const favs = getFavs();
-    const adding = !favs.includes(id);
-    saveFavs(adding ? [id, ...favs] : favs.filter((x) => x !== id));
-    if (loggedIn) send(`/api/favorites/${id}`, adding ? "PUT" : "DELETE");
-    paintFavs();
-    if (document.getElementById("fav-page") && !getFavs().includes(id)) renderFavPage();
+    const adding = toggle(name, id);
+    paint();
+    const page = document.getElementById("list-page");
+    if (page && !adding && page.dataset.list === name) renderListPage();
   });
 
-  // ---------- trang yeu thich ----------
-  async function renderFavPage() {
-    const grid = document.getElementById("fav-grid");
-    if (!grid) return;
-    const ids = getFavs();
-    document.getElementById("fav-empty").hidden = ids.length > 0;
-    document.getElementById("fav-actions").hidden = ids.length === 0;
-    document.getElementById("fav-recommend").href = "/for-you?ids=" + ids.slice(0, 15).join(",");
+  // ---------- trang danh sach ----------
+  async function renderListPage() {
+    const page = document.getElementById("list-page");
+    if (!page) return;
+    const name = page.dataset.list;
+    const grid = document.getElementById("list-grid");
+    const ids = lists[name];
+    document.getElementById("list-empty").hidden = ids.length > 0;
+    document.getElementById("list-actions").hidden = ids.length === 0;
+    document.getElementById("list-recommend").href = "/for-you?ids=" + ids.slice(0, 15).join(",");
     if (!ids.length) { grid.innerHTML = ""; return; }
     try {
       const res = await fetch("/partial/cards?ids=" + ids.slice(0, 100).join(","));
+      if (!res.ok) throw new Error();
       grid.innerHTML = await res.text();
-      paintFavs();
+      paint();
     } catch { grid.textContent = "Không tải được danh sách. Thử tải lại trang."; }
   }
-  document.getElementById("fav-clear")?.addEventListener("click", () => {
-    if (!confirm("Xóa toàn bộ danh sách yêu thích?")) return;
-    if (loggedIn) getFavs().forEach((id) => send(`/api/favorites/${id}`, "DELETE"));
-    saveFavs([]); paintFavs(); renderFavPage();
+
+  document.getElementById("list-clear")?.addEventListener("click", () => {
+    const name = document.getElementById("list-page").dataset.list;
+    if (!confirm("Xóa toàn bộ phim trong danh sách này?")) return;
+    if (loggedIn) lists[name].forEach((id) => quiet(send(`/api/lists/${name}/${id}`, "DELETE")));
+    setList(name, []);
+    paint();
+    renderListPage();
+  });
+
+  // ---------- chia se danh sach ----------
+  async function setShare(name, on) {
+    const res = await send(`/api/share/${name}`, on ? "POST" : "DELETE");
+    if (!res.ok) throw new Error();
+    return on ? (await res.json()).url : null;
+  }
+
+  async function copyText(input, button) {
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch {
+      input.select();
+      document.execCommand?.("copy");
+    }
+    const old = button.textContent;
+    button.textContent = "Đã sao chép ✓";
+    setTimeout(() => { button.textContent = old; }, 1600);
+  }
+
+  const shareBtn = document.getElementById("share-btn");
+  if (shareBtn) {
+    const name = document.getElementById("list-page").dataset.list;
+    const box = document.getElementById("share-box");
+    const input = document.getElementById("share-url");
+    const show = (url) => { input.value = url || ""; box.hidden = !url; };
+    quiet(fetch("/api/share").then((r) => (r.ok ? r.json() : {})).then((data) => show(data[name])));
+    shareBtn.addEventListener("click", async () => {
+      try {
+        show(await setShare(name, true));
+        input.select();
+      } catch { alert("Không tạo được link chia sẻ. Thử đăng nhập lại."); }
+    });
+    document.getElementById("share-copy").addEventListener("click", (e) => copyText(input, e.currentTarget));
+    document.getElementById("share-off").addEventListener("click", async () => {
+      if (!confirm("Tắt chia sẻ? Link cũ sẽ ngừng hoạt động.")) return;
+      try { await setShare(name, false); show(null); } catch { alert("Không tắt được, thử lại."); }
+    });
+  }
+
+  document.querySelectorAll("[data-share-list]").forEach((line) => {
+    const name = line.dataset.shareList;
+    const input = line.querySelector("input");
+    const copy = line.querySelector('[data-act="copy"]');
+    const toggleBtn = line.querySelector('[data-act="toggle"]');
+    copy.addEventListener("click", () => copyText(input, copy));
+    toggleBtn.addEventListener("click", async () => {
+      const turningOn = !input.value;
+      if (!turningOn && !confirm("Tắt chia sẻ? Link cũ sẽ ngừng hoạt động.")) return;
+      try {
+        const url = await setShare(name, turningOn);
+        input.value = url || "";
+        input.hidden = copy.hidden = !url;
+        toggleBtn.textContent = url ? "Tắt chia sẻ" : "Bật chia sẻ";
+      } catch { alert("Không thực hiện được, thử tải lại trang."); }
+    });
+  });
+
+  // ---------- phan hoi 👍 / 👎 ----------
+  function clientId() {
+    let id = store.get("mm_client", "");
+    if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) {
+      const bytes = new Uint8Array(12);
+      crypto.getRandomValues(bytes);
+      id = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      store.set("mm_client", id);
+    }
+    return id;
+  }
+
+  document.querySelectorAll("[data-vote-source]").forEach(async (grid) => {
+    const source = grid.dataset.voteSource;
+    const context = Number(grid.dataset.voteContext || 0);
+    const client = clientId();
+    const paintVote = (box, vote) => {
+      box.dataset.vote = vote;
+      box.querySelectorAll("button").forEach((b) => {
+        const on = Number(b.dataset.v) === vote;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", on);
+      });
+    };
+    grid.addEventListener("click", async (event) => {
+      const btn = event.target.closest(".vote button");
+      if (!btn) return;
+      const box = btn.closest(".vote");
+      const before = Number(box.dataset.vote || 0);
+      const vote = before === Number(btn.dataset.v) ? 0 : Number(btn.dataset.v);
+      paintVote(box, vote);
+      try {
+        const res = await send("/api/feedback", "POST", {
+          source, context, movie: Number(box.dataset.movie), vote, client,
+        });
+        if (!res.ok) throw new Error();
+      } catch { paintVote(box, before); }
+    });
+    try {
+      const res = await fetch(`/api/feedback?source=${source}&context=${context}&client=${client}`);
+      const votes = res.ok ? await res.json() : {};
+      grid.querySelectorAll(".vote").forEach((box) => paintVote(box, votes[box.dataset.movie] || 0));
+    } catch { /* bo qua */ }
   });
 
   // ---------- xem them ----------
@@ -95,7 +244,7 @@
         if (!res.ok) throw new Error();
         document.getElementById("grid").insertAdjacentHTML("beforeend", await res.text());
         page += 1;
-        paintFavs();
+        paint();
         if (page * 24 >= total) more.parentNode.remove();
         else { more.textContent = "Xem thêm"; more.href = `/?${more.dataset.query}&page=${page + 1}`; }
       } catch { more.textContent = "Lỗi, bấm để thử lại"; }
@@ -152,10 +301,17 @@
   }
 
   // ---------- chon nhieu phim de nhan goi y ----------
+  const PICKS = "mm_picks";
   const picker = document.getElementById("picker");
   const pickInput = document.getElementById("pick-input");
   let picks = [];
   const savePicks = () => store.set(PICKS, picks);
+  const forYouUrl = (ids) => {
+    let url = "/for-you?ids=" + ids.join(",");
+    // Khach chua dang nhap: gui kem phim da xem de khong bi goi y lai
+    if (!loggedIn && lists.watched.length) url += "&seen=" + lists.watched.slice(0, 400).join(",");
+    return url;
+  };
 
   function addPick(item) {
     if (picks.length >= 15 || picks.some((p) => p.id === item.id)) return;
@@ -201,13 +357,13 @@
     renderPicks();
     attachSuggest(pickInput, addPick);
     document.getElementById("pick-go").addEventListener("click", () => {
-      location.href = "/for-you?ids=" + picks.map((p) => p.id).join(",");
+      location.href = forYouUrl(picks.map((p) => p.id));
     });
     document.getElementById("pick-clear").addEventListener("click", () => {
       picks = []; savePicks(); renderPicks();
     });
     document.getElementById("pick-from-fav").addEventListener("click", async () => {
-      const ids = getFavs().slice(0, 15);
+      const ids = lists.fav.slice(0, 15);
       if (!ids.length) { alert("Bạn chưa có phim yêu thích nào."); return; }
       try {
         const res = await fetch("/api/movies/by-ids?ids=" + ids.join(","));
@@ -226,7 +382,7 @@
       savePicks();
     }
     btn.textContent = `✓ Đã thêm (${picks.length}) · Xem gợi ý`;
-    btn.onclick = () => { location.href = "/for-you?ids=" + picks.map((p) => p.id).join(","); };
+    btn.onclick = () => { location.href = forYouUrl(picks.map((p) => p.id)); };
   });
 
   // ---------- trailer ----------
@@ -253,6 +409,6 @@
   // ---------- khoi dong ----------
   const search = document.querySelector('input[data-suggest="nav"]');
   if (search) attachSuggest(search, null);
-  paintFavs();
-  syncFavs().then(() => { paintFavs(); renderFavPage(); });
+  paint();
+  syncLists().then(() => { paint(); renderListPage(); });
 })();

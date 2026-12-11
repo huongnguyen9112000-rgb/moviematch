@@ -71,3 +71,21 @@ def parse_ids(raw: str, limit: int = 60) -> list[int]:
         if part.isdigit() and int(part) < 10**9 and int(part) not in ids:
             ids.append(int(part))
     return ids[:limit]
+
+
+_PROFILE_BASE = "https://image.tmdb.org/t/p/w185"
+
+
+def cast_list(details: dict) -> list[dict]:
+    """Dien vien dang [{name, character, photo}] (doc duoc ca dinh dang cu chi co ten)."""
+    people = []
+    for item in details.get("c", []):
+        if isinstance(item, str):
+            people.append({"name": item, "character": "", "photo": ""})
+        elif isinstance(item, dict) and item.get("n"):
+            people.append({
+                "name": item["n"],
+                "character": item.get("ch", ""),
+                "photo": f"{_PROFILE_BASE}{item['p']}" if item.get("p") else "",
+            })
+    return people

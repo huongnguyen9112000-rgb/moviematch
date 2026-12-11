@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ LIST_NAMES[list_name] }} - MovieMatch{% endblock %}
+{% block content %}
+<section class="results" id="list-page" data-list="{{ list_name }}">
+  <h2>Danh sách của tôi</h2>
+  <div class="tabs" role="tablist">
+    {% for key, label in LIST_NAMES.items() %}
+    <a href="{{ LIST_PATHS[key] }}" role="tab" class="{% if key == list_name %}on{% endif %}" aria-selected="{{ 'true' if key == list_name else 'false' }}">
+      {{ label }} <span class="badge" data-count="{{ key }}" hidden>0</span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="hint">
+    {% if list_name == "fav" %}Phim bạn thích. Bấm ♡ trên thẻ phim để thêm hoặc bỏ.
+    {% elif list_name == "later" %}Phim bạn định xem. Bấm nút dấu trang trên thẻ phim để thêm hoặc bỏ.
+    {% else %}Phim bạn đã xem. Các phim này sẽ không được gợi ý lại trong “Gợi ý cho tôi”.{% endif %}
+    {% if not request.state.user %}Danh sách đang lưu trên trình duyệt này. <a class="link" href="/login?next={{ request.url.path | urlencode }}">Đăng nhập</a> để lưu theo tài khoản và chia sẻ.{% endif %}
+  </p>
+  <div class="actions" id="list-actions" hidden>
+    <a class="cta small" id="list-recommend" href="/for-you">✦ Gợi ý từ các phim này</a>
+    {% if request.state.user %}<button type="button" class="ghost" id="share-btn">🔗 Chia sẻ danh sách</button>{% endif %}
+    <button type="button" class="ghost" id="list-clear">Xóa tất cả</button>
+  </div>
+  {% if request.state.user %}
+  <div class="share-box" id="share-box" hidden>
+    <p>Ai có link này đều xem được danh sách (chỉ xem, không sửa được). Danh sách trên link tự cập nhật khi bạn thêm hoặc bỏ phim.</p>
+    <div class="share-row">
+      <input id="share-url" readonly aria-label="Link chia sẻ">
+      <button type="button" class="cta small" id="share-copy">Sao chép</button>
+      <button type="button" class="ghost" id="share-off">Tắt chia sẻ</button>
+    </div>
+  </div>
+  {% endif %}
+  <div class="grid" id="list-grid"></div>
+  <p class="empty" id="list-empty" hidden>Danh sách đang trống.</p>
+</section>
+{% endblock %}

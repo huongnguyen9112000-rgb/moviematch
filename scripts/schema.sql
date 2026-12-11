@@ -46,4 +46,31 @@ CREATE TABLE IF NOT EXISTS user_favorites (
     PRIMARY KEY (user_id, movie_id)
 );
 
+CREATE TABLE IF NOT EXISTS user_lists (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    list TEXT NOT NULL CHECK (list IN ('watched', 'later')),
+    movie_id INTEGER NOT NULL,
+    added_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, list, movie_id)
+);
+
+CREATE TABLE IF NOT EXISTS list_shares (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    list TEXT NOT NULL CHECK (list IN ('fav', 'watched', 'later')),
+    token TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, list)
+);
+
+CREATE TABLE IF NOT EXISTS recommendation_feedback (
+    voter TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('similar', 'picks')),
+    context_id INTEGER NOT NULL DEFAULT 0,
+    movie_id INTEGER NOT NULL,
+    vote SMALLINT NOT NULL CHECK (vote IN (-1, 1)),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (voter, source, context_id, movie_id)
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_source ON recommendation_feedback (source, context_id);
+
 COMMIT;

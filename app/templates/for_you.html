@@ -4,7 +4,7 @@
 {% block content %}
 <section class="results" id="picker" data-initial='{{ picked | tojson }}' data-from-url="{{ '1' if asked else '' }}">
   <h2>Gợi ý theo phim bạn thích</h2>
-  <p class="hint">Chọn từ 1 đến 15 phim bạn thích, hệ thống sẽ gộp độ tương đồng của các phim đó để đề xuất phim mới.</p>
+  <p class="hint">Chọn từ 1 đến 15 phim bạn thích, hệ thống sẽ gộp độ tương đồng của các phim đó để đề xuất phim mới. Phim bạn đánh dấu “Đã xem” sẽ không được gợi ý lại.</p>
   <div class="suggest-box">
     <input id="pick-input" type="search" placeholder="Gõ tên phim để thêm (tiếng Anh)" maxlength="100" autocomplete="off" data-suggest="pick">
   </div>
@@ -19,7 +19,8 @@
 <section class="results">
   <h2>Có thể bạn sẽ thích</h2>
   {% if results %}
-  <div class="grid">{% for m, note in results %}{{ card(m, note) }}{% endfor %}</div>
+  <p class="hint">Bấm 👍 hoặc 👎 dưới mỗi phim để cho biết gợi ý có hợp không.</p>
+  <div class="grid" data-vote-source="picks" data-vote-context="0">{% for m, note in results %}{{ card(m, note, True) }}{% endfor %}</div>
   {% else %}
   <p class="empty">Chưa tìm được gợi ý cho lựa chọn này. Thử thêm phim khác.</p>
   {% endif %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Trang cá nhân - MovieMatch{% endblock %}
+{% block content %}
+<section class="profile">
+  <div class="profile-head">
+    <span class="avatar big">{{ display[:1] | upper }}</span>
+    <div>
+      <h1>{{ display }}</h1>
+      <p class="hint">@{{ account.username }} · Đăng nhập bằng {{ method }} · Tham gia {{ account.created_at.strftime("%d/%m/%Y") }}</p>
+    </div>
+  </div>
+  {% if message %}<p class="{{ message[0] }}" role="alert">{{ message[1] }}</p>{% endif %}
+
+  <div class="stats">
+    <a href="/favorites"><b>{{ counts.fav }}</b><span>Yêu thích</span></a>
+    <a href="/watch-later"><b>{{ counts.later }}</b><span>Xem sau</span></a>
+    <a href="/watched"><b>{{ counts.watched }}</b><span>Đã xem</span></a>
+    <div><b>{{ counts.up }} 👍 · {{ counts.down }} 👎</b><span>Phản hồi gợi ý</span></div>
+  </div>
+
+  <div class="panel">
+    <h2>Chia sẻ danh sách</h2>
+    <p class="hint">Bật chia sẻ để tạo link công khai. Người có link chỉ xem được, không sửa được. Tắt chia sẻ thì link cũ ngừng hoạt động.</p>
+    {% for key, label in LIST_NAMES.items() %}
+    <div class="share-line" data-share-list="{{ key }}">
+      <b>{{ label }}</b>
+      <input readonly value="{{ shares[key] or '' }}" aria-label="Link chia sẻ {{ label }}" {% if not shares[key] %}hidden{% endif %}>
+      <button type="button" class="ghost" data-act="copy" {% if not shares[key] %}hidden{% endif %}>Sao chép</button>
+      <button type="button" class="ghost" data-act="toggle">{{ "Tắt chia sẻ" if shares[key] else "Bật chia sẻ" }}</button>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="panel">
+    <h2>Tên hiển thị</h2>
+    <form method="post" action="/profile/name" class="inline-form">
+      <input name="display_name" value="{{ display }}" required maxlength="40" aria-label="Tên hiển thị">
+      <button type="submit" class="cta small">Lưu</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>{{ "Đổi mật khẩu" if account.has_password else "Đặt mật khẩu" }}</h2>
+    {% if not account.has_password %}<p class="hint">Tài khoản này đang đăng nhập bằng {{ method }}. Đặt mật khẩu để đăng nhập thêm bằng tên <b>{{ account.username }}</b>.</p>{% endif %}
+    <form method="post" action="/profile/password" class="stack-form">
+      {% if account.has_password %}<label>Mật khẩu hiện tại<input name="current" type="password" required autocomplete="current-password"></label>{% endif %}
+      <label>Mật khẩu mới<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <label>Nhập lại mật khẩu mới<input name="confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <button type="submit" class="cta small">Lưu mật khẩu</button>
+    </form>
+  </div>
+
+  <div class="panel danger">
+    <h2>Xóa tài khoản</h2>
+    <p class="hint">Xóa vĩnh viễn tài khoản, các danh sách, link chia sẻ và phản hồi của bạn. Không khôi phục được.</p>
+    <form method="post" action="/profile/delete" class="stack-form" onsubmit="return confirm('Xóa vĩnh viễn tài khoản này?')">
+      <label><span>Gõ tên đăng nhập <b>{{ account.username }}</b> để xác nhận</span><input name="confirm" required autocomplete="off"></label>
+      {% if account.has_password %}<label>Mật khẩu<input name="current" type="password" required autocomplete="current-password"></label>{% endif %}
+      <button type="submit" class="danger-btn">Xóa tài khoản</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

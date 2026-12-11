@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Thống kê phản hồi gợi ý - MovieMatch{% endblock %}
+{% macro bar(rate) %}<span class="bar"><i style="width:{{ rate }}%"></i></span>{% endmacro %}
+{% block content %}
+<section class="results report">
+  <h2>Thống kê phản hồi gợi ý</h2>
+  <p class="hint">Người dùng bấm 👍 (hợp) hoặc 👎 (không hợp) dưới mỗi phim được gợi ý. Tỷ lệ 👍 cho biết gợi ý có đúng ý người dùng hay không.</p>
+  {% if overall.total %}
+  <div class="stats">
+    <div><b>{{ overall.total }}</b><span>Lượt phản hồi</span></div>
+    <div><b>{{ overall.rate }}%</b><span>Tỷ lệ 👍</span></div>
+    {% for key, label in (("similar", "Phim tương tự"), ("picks", "Gợi ý cho tôi")) %}
+    <div><b>{{ totals[key].rate if totals[key] else 0 }}%</b><span>👍 · {{ label }} ({{ totals[key].total if totals[key] else 0 }} lượt)</span></div>
+    {% endfor %}
+  </div>
+
+  {% if by_rank %}
+  <h3>Theo thứ hạng gợi ý (Phim tương tự)</h3>
+  <table>
+    <thead><tr><th>Thứ hạng</th><th>Lượt</th><th>Tương đồng TB</th><th>Tỷ lệ 👍</th></tr></thead>
+    <tbody>{% for r in by_rank %}<tr><td>{{ r.bucket }}</td><td>{{ r.total }}</td><td>{{ "%.3f" | format(r.avg_similarity) }}</td><td>{{ bar(r.rate) }} {{ r.rate }}%</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  {% if by_similarity %}
+  <h3>Theo độ tương đồng</h3>
+  <table>
+    <thead><tr><th>Độ tương đồng</th><th>Lượt</th><th>Tỷ lệ 👍</th></tr></thead>
+    <tbody>{% for r in by_similarity %}<tr><td>{{ r.bucket }}</td><td>{{ r.total }}</td><td>{{ bar(r.rate) }} {{ r.rate }}%</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  {% for title, rows, key in (("Cặp gợi ý được thích nhiều nhất", liked, "up"), ("Cặp gợi ý bị chê nhiều nhất", disliked, "down")) if rows %}
+  <h3>{{ title }}</h3>
+  <table>
+    <thead><tr><th>Phim gốc</th><th>Phim được gợi ý</th><th>👍</th><th>👎</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td><a class="link" href="/recommendations/{{ r.context_id }}">{{ (r.source_title | split_title)[0] }}</a></td>
+      <td><a class="link" href="/recommendations/{{ r.movie_id }}">{{ (r.title | split_title)[0] }}</a></td>
+      <td>{{ r.up }}</td><td>{{ r.down }}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  {% endfor %}
+  {% else %}
+  <p class="empty">Chưa có phản hồi nào. Mở một phim bất kỳ và bấm 👍 hoặc 👎 dưới các phim tương tự.</p>
+  {% endif %}
+</section>
+{% endblock %}

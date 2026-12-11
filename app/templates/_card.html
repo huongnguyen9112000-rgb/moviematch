@@ -1,11 +1,12 @@
-{% macro card(m, note="") %}
+{% macro card(m, note="", vote=False) %}
 {% set name, year = m.title | split_title %}
 {% set img = m.movie_id | poster %}
-<div class="card">
+<div class="card" data-id="{{ m.movie_id }}">
   <a class="card-link" href="/recommendations/{{ m.movie_id }}">
     <div class="poster tone{{ m.movie_id % 8 }}{% if img %} has-img{% endif %}">
       {% if img %}<img src="{{ img }}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('has-img');this.remove()">{% endif %}
       <span class="score">★ {{ "%.1f" | format(m.average_rating) }}</span>
+      <span class="seen-tag">✓ Đã xem</span>
       <strong>{{ name }}</strong>
       <em>{{ year }}</em>
     </div>
@@ -13,6 +14,17 @@
     <p>{{ (m.genres | genre_names)[:2] | join(" · ") }}</p>
     {% if note %}<p class="note">{{ note }}</p>{% endif %}
   </a>
-  <button type="button" class="fav" data-id="{{ m.movie_id }}" aria-label="Thêm vào yêu thích" title="Yêu thích">♡</button>
+  <div class="marks">
+    <button type="button" class="mark" data-list="fav" data-id="{{ m.movie_id }}" title="Yêu thích" aria-label="Yêu thích"></button>
+    <button type="button" class="mark" data-list="later" data-id="{{ m.movie_id }}" title="Xem sau" aria-label="Xem sau"></button>
+    <button type="button" class="mark" data-list="watched" data-id="{{ m.movie_id }}" title="Đã xem" aria-label="Đã xem"></button>
+  </div>
+  {% if vote %}
+  <div class="vote" data-movie="{{ m.movie_id }}">
+    <span>Gợi ý hợp không?</span>
+    <button type="button" data-v="1" title="Hợp" aria-label="Gợi ý hợp">👍</button>
+    <button type="button" data-v="-1" title="Không hợp" aria-label="Gợi ý không hợp">👎</button>
+  </div>
+  {% endif %}
 </div>
 {% endmacro %}
