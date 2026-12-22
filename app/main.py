@@ -16,7 +16,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import auth
-from app.database import engine, get_db
+from app.database import SessionLocal, engine, get_db
+from app.sso_client import SSOClient
 from app.display import (
     GENRES,
     backdrop_url,
@@ -112,6 +113,37 @@ def start_session(response, request: Request, user_id: int, username: str):
         secure=request.headers.get("x-forwarded-proto", request.url.scheme) == "https",
     )
     return response
+
+
+def hub_login(request: Request, ident: dict, response):
+    """Đăng nhập tập trung: ánh xạ tài khoản của hub sang một dòng trong bảng users (provider='hub'),
+    rồi cấp đúng cookie phiên mm_session như đăng nhập thường. Phần còn lại của web không đổi."""
+    params = {"provider": "hub", "provider_id": ident["sub"]}
+    with SessionLocal() as db:
+        row = db.execute(FIND_OAUTH_USER, params).mappings().first()
+        if row:
+            user_id, name = row["id"], row["display_name"] or row["username"]
+        else:
+            base, name, user_id = auth.username_base(ident["name"], "hub"), ident["name"] or "hub", None
+            for attempt in range(5):
+                username = base if attempt == 0 else f"{base[:20]}{secrets.randbelow(10**4):04d}"
+                user_id = db.execute(CREATE_OAUTH_USER, {**params, "username": username,
+                                                         "display_name": name}).scalar()
+                db.commit()
+                if user_id is not None:
+                    break
+                row = db.execute(FIND_OAUTH_USER, params).mappings().first()
+                if row:
+                    user_id = row["id"]
+                    break
+    return start_session(response, request, user_id, name)
+
+
+sso = SSOClient(on_login=hub_login).install(app)
+# Cổng API (tùy chọn): đặt SSO_PROTECT_API=1 để chỉ nhận người đã đăng nhập hoặc Bearer token từ SSO.
+sso.protect_api(app, [r"^/api/movies/\d+/similar"], "da4:recommend",
+                session_ok=lambda r: auth.read_session(r.cookies.get(auth.COOKIE)) is not None)
+templates.env.globals["HUB_ENABLED"] = sso.enabled
 
 
 def auth_page(request: Request, name: str, **context):
