@@ -185,6 +185,8 @@ nav > a.join:hover { color:#141627; opacity:.85; }
 .social-btn.google b { background:#4285f4; color:#fff; }
 .auth .social-btn.facebook { background:#1877f2; color:#fff; }
 .social-btn.facebook b { background:#fff; color:#1877f2; font-size:1rem; }
+.auth .social-btn.hub { background:#0f766e; color:#fff; }
+.social-btn.hub b { background:#fff; color:#0f766e; }
 .social-btn:hover { opacity:.92; }
 .auth .hint { margin-top:20px; }
 
