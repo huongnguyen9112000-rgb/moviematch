@@ -311,3 +311,8 @@ nav > a.join:hover { color:#141627; opacity:.85; }
 
 /* Explicitly selected Guest Mode indicator */
 .account .guest-active { display:inline-flex; align-items:center; gap:6px; border-color:#a9b4ff66; background:#a9b4ff1c; color:var(--accent); font-weight:700; }
+
+
+/* Clear, compact action for leaving Guest Mode */
+.account .guest-exit { display:inline-flex; align-items:center; justify-content:center; padding:7px 11px; font-size:.82rem; border-color:#ffffff30; }
+.account .guest-exit:hover { background:#ffffff12; }
