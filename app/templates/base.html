@@ -30,6 +30,7 @@
         </div>
       </details>
       {% else %}
+      <a class="join guest-entry" href="/" title="Tiếp tục sử dụng MovieMatch không cần đăng nhập">Vào chế độ khách</a>
       <span class="login-link" title="Danh sách khách được lưu trên trình duyệt">Khách · lưu trên thiết bị</span>
       <a class="login-link" href="/login?next={{ request.url.path | urlencode }}">Đăng nhập</a>
       <a class="join" href="/register">Đăng ký</a>
