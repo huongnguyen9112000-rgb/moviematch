@@ -96,6 +96,7 @@ def create_account_tables():
 @app.middleware("http")
 async def session_and_csrf(request: Request, call_next):
     request.state.user = auth.read_session(request.cookies.get(auth.COOKIE))
+    request.state.guest = request.cookies.get("mm_guest") == "1" and request.state.user is None
     if request.method in ("POST", "PUT", "DELETE"):
         origin = request.headers.get("origin")
         if origin and origin.split("://", 1)[-1] != request.headers.get("host", ""):
@@ -104,6 +105,7 @@ async def session_and_csrf(request: Request, call_next):
 
 
 def start_session(response, request: Request, user_id: int, username: str):
+    response.delete_cookie("mm_guest", path="/")
     response.set_cookie(
         auth.COOKIE,
         auth.make_session(user_id, username),
@@ -144,6 +146,22 @@ sso = SSOClient(on_login=hub_login).install(app)
 sso.protect_api(app, [r"^/api/movies/\d+/similar"], "da4:recommend",
                 session_ok=lambda r: auth.read_session(r.cookies.get(auth.COOKIE)) is not None)
 templates.env.globals["HUB_ENABLED"] = sso.enabled
+
+
+@app.get("/guest", include_in_schema=False)
+def enter_guest(request: Request):
+    """Explicitly activate browser-local Guest Mode and return to a safe page."""
+    if request.state.user:
+        return RedirectResponse("/", status_code=303)
+    target = auth.safe_next(request.query_params.get("next", "/"))
+    response = RedirectResponse(target or "/", status_code=303)
+    response.set_cookie(
+        "mm_guest", "1", max_age=30 * 24 * 3600, httponly=True,
+        samesite="lax",
+        secure=request.headers.get("x-forwarded-proto", request.url.scheme) == "https",
+        path="/",
+    )
+    return response
 
 
 def auth_page(request: Request, name: str, **context):
