@@ -940,3 +940,21 @@ def feedback_page(request: Request, db: Session = Depends(get_db)):
 def health(db: Session = Depends(get_db)):
     db.execute(text("SELECT 1"))
     return {"status": "ok", "database": "connected"}
+
+@app.get("/api/model-info", tags=["Recommendations"])
+def model_info(db: Session = Depends(get_db)):
+    """Metadata vận hành của recommender, lấy số liệu thật từ PostgreSQL."""
+    movie_count = db.execute(text("SELECT COUNT(*) FROM movies")).scalar_one()
+    similarity_count = db.execute(text("SELECT COUNT(*) FROM movie_similarities")).scalar_one()
+    return {
+        "model_name": "MovieMatch item-item collaborative filtering",
+        "model_version": "precomputed-similarity-v1",
+        "algorithm": "item-item collaborative filtering",
+        "database": engine.dialect.name,
+        "catalog": {
+            "movies": int(movie_count),
+            "similarity_edges": int(similarity_count),
+        },
+        "serving_strategy": "precomputed similarities + indexed SQL lookup",
+    }
+
