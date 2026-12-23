@@ -307,3 +307,7 @@ nav > a.join:hover { color:#141627; opacity:.85; }
   .account { width:100%; margin-left:0; justify-content:flex-end; flex-wrap:wrap; }
   .account .guest-entry, .account .login-link, .account .join { padding:7px 10px; font-size:.8rem; }
 }
+
+
+/* Explicitly selected Guest Mode indicator */
+.account .guest-active { display:inline-flex; align-items:center; gap:6px; border-color:#a9b4ff66; background:#a9b4ff1c; color:var(--accent); font-weight:700; }
