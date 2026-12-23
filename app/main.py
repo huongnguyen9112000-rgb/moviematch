@@ -164,6 +164,16 @@ def enter_guest(request: Request):
     return response
 
 
+@app.get("/guest/exit", include_in_schema=False)
+def exit_guest(request: Request):
+    """End browser-local Guest Mode and return to the public account entry controls."""
+    target = auth.safe_next(request.query_params.get("next", "/"))
+    response = RedirectResponse(target or "/", status_code=303)
+    response.delete_cookie("mm_guest", path="/", httponly=True, samesite="lax",
+                           secure=request.headers.get("x-forwarded-proto", request.url.scheme) == "https")
+    return response
+
+
 def auth_page(request: Request, name: str, **context):
     context.setdefault("error", "")
     context.setdefault("username", "")

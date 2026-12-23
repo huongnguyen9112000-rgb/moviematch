@@ -6,7 +6,7 @@
   <title>{% block title %}MovieMatch{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=8">
+  <link rel="stylesheet" href="/static/style.css?v=9">
   {% block head %}{% endblock %}
 </head>
 <body data-user="{{ request.state.user.name if request.state.user else '' }}">
@@ -32,6 +32,7 @@
       {% else %}
       {% if request.state.guest %}
       <span class="login-link guest-active" aria-current="true">✓ Đang ở chế độ khách</span>
+      <a class="login-link guest-exit" href="/guest/exit?next={{ request.url.path | urlencode }}" title="Thoát chế độ khách và hiện lại Đăng nhập/Đăng ký">Thoát khách</a>
       {% else %}
       <a class="join guest-entry" href="/guest?next={{ request.url.path | urlencode }}" title="Bắt đầu sử dụng MovieMatch không cần đăng nhập">Vào chế độ khách</a>
       <a class="login-link" href="/login?next={{ request.url.path | urlencode }}">Đăng nhập</a>
