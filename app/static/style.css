@@ -291,3 +291,19 @@ nav > a.join:hover { color:#141627; opacity:.85; }
   .report { overflow-x:auto; }
   .vote span { display:none; }
 }
+
+
+/* Header account: compact guest entry without duplicated guest status */
+.account { gap:8px; flex:0 0 auto; white-space:nowrap; }
+.account .guest-entry { display:inline-flex; align-items:center; justify-content:center; padding:7px 12px; font-size:.82rem; }
+.account .login-link { padding:7px 12px; font-size:.82rem; }
+.account .join { padding:7px 12px; font-size:.82rem; }
+@media (max-width:900px) {
+  .nav { gap:10px 16px; padding:12px 20px; }
+  .search { flex:1 1 220px; max-width:none; }
+  .account { margin-left:auto; }
+}
+@media (max-width:640px) {
+  .account { width:100%; margin-left:0; justify-content:flex-end; flex-wrap:wrap; }
+  .account .guest-entry, .account .login-link, .account .join { padding:7px 10px; font-size:.8rem; }
+}
