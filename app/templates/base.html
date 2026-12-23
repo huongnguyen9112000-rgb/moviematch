@@ -30,9 +30,13 @@
         </div>
       </details>
       {% else %}
-      <a class="join guest-entry" href="/" title="Bạn đang sử dụng MovieMatch với danh sách được lưu trên thiết bị">Chế độ khách</a>
+      {% if request.state.guest %}
+      <span class="login-link guest-active" aria-current="true">✓ Đang ở chế độ khách</span>
+      {% else %}
+      <a class="join guest-entry" href="/guest?next={{ request.url.path | urlencode }}" title="Bắt đầu sử dụng MovieMatch không cần đăng nhập">Vào chế độ khách</a>
       <a class="login-link" href="/login?next={{ request.url.path | urlencode }}">Đăng nhập</a>
       <a class="join" href="/register">Đăng ký</a>
+      {% endif %}
       {% endif %}
     </div>
     <nav>
